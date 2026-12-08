@@ -9,7 +9,7 @@ from pathlib import Path
 import requests
 
 API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-3.5-flash-lite"
 
 PROJECT_ID = os.environ["PROJECT_ID"].strip()
 SONG_TITLE = os.environ["SONG_TITLE"].strip()
