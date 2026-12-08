@@ -1,6 +1,7 @@
 
 import json
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -22,7 +23,7 @@ if not API_KEY:
     raise RuntimeError("GEMINI_API_KEY is missing.")
 
 if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{1,39}", PROJECT_ID):
-    raise ValueError("Invalid project ID. Use 2-40 letters, numbers, _ or -.")
+    raise ValueError("Invalid project ID.")
 
 output_dir = Path("projects") / PROJECT_ID
 output_dir.mkdir(parents=True, exist_ok=True)
@@ -30,7 +31,7 @@ output_dir.mkdir(parents=True, exist_ok=True)
 prompt = f"""
 You are the professional production team of Humble Music Studio.
 
-Create an original song production package using these requirements:
+Create an original song production package.
 
 Song title: {SONG_TITLE}
 Genre: {GENRE}
@@ -39,40 +40,39 @@ Target length: {DURATION}
 Mood: {MOOD}
 Additional instructions: {NOTES or "None"}
 
-Write the package in English.
+Write everything in English.
 
-Include these sections:
+Include:
 
 1. SONG CONCEPT
-Explain the story, theme, and emotional direction.
+Explain the story, theme, and emotion.
 
 2. COMPLETE ORIGINAL LYRICS
-Write a complete song with clearly labeled sections:
-[Intro], [Verse 1], [Pre-Chorus], [Chorus], [Verse 2],
-[Pre-Chorus], [Chorus], [Bridge], [Final Chorus], [Outro].
+Use appropriate sections:
+[Intro], [Verse 1], [Pre-Chorus], [Chorus],
+[Verse 2], [Pre-Chorus], [Chorus],
+[Bridge], [Final Chorus], [Outro].
 
-Adapt the structure naturally to the requested genre.
-For instrumental songs, provide arrangement notes instead of lyrics.
+For instrumental songs, provide arrangement notes instead.
 
 3. COMPOSITION PLAN
-Describe tempo (BPM), key suggestion, melody, chord mood,
+Include BPM, key suggestion, melody, chords,
 instruments, rhythm, and arrangement.
 
 4. VOCAL DIRECTION
-Describe the requested vocal type, delivery, harmonies,
-and emotional performance. For duets, assign male and female parts.
+Describe voice type, delivery, harmonies,
+and emotional performance.
 
 5. GEMINI CREATE MUSIC PROMPT
-Write one detailed, ready-to-paste prompt for Gemini's
-Create music feature. Include genre, mood, instruments,
-tempo, vocal type, arrangement, and production quality.
-Do not ask Gemini to imitate a real artist.
+Write a detailed ready-to-paste music-generation prompt.
+Include genre, mood, instruments, tempo, vocals,
+arrangement, and production quality.
+Do not imitate real artists.
 
 6. QUALITY CHECKLIST
-List what to check when listening to the generated song.
+List what to check when listening.
 
 All lyrics and concepts must be original.
-Do not copy existing songs or lyrics.
 Return the complete package in readable Markdown.
 """
 
@@ -99,17 +99,49 @@ print("Songwriter: Writing original lyrics...")
 print("Composer: Preparing the composition plan...")
 print("Music Producer: Preparing the generation prompt...")
 
-response = requests.post(
-    url,
-    params={"key": API_KEY},
-    json=payload,
-    timeout=180
-)
+# Retry temporary server and rate-limit errors.
+retry_codes = {408, 429, 500, 502, 503, 504}
+response = None
 
-if response.status_code != 200:
+for attempt in range(5):
+    try:
+        response = requests.post(
+            url,
+            params={"key": API_KEY},
+            json=payload,
+            timeout=180
+        )
+
+    except requests.RequestException as error:
+        if attempt == 4:
+            raise RuntimeError(
+                f"Gemini connection failed after 5 attempts: {error}"
+            ) from error
+
+        delay = (2 ** attempt) + random.uniform(0, 1)
+        print(f"Connection problem. Retrying in {delay:.1f} seconds...")
+        time.sleep(delay)
+        continue
+
+    if response.status_code == 200:
+        break
+
+    if response.status_code in retry_codes and attempt < 4:
+        delay = (2 ** attempt) + random.uniform(0, 1)
+        print(
+            f"Gemini returned HTTP {response.status_code}. "
+            f"Retry {attempt + 1}/4 in {delay:.1f} seconds..."
+        )
+        time.sleep(delay)
+        continue
+
     raise RuntimeError(
-        f"Gemini API error {response.status_code}: {response.text[:1500]}"
+        f"Gemini API error {response.status_code}: "
+        f"{response.text[:1500]}"
     )
+
+if response is None or response.status_code != 200:
+    raise RuntimeError("Gemini could not complete the request.")
 
 data = response.json()
 candidates = data.get("candidates", [])
@@ -118,6 +150,7 @@ if not candidates:
     raise RuntimeError("Gemini returned no song package.")
 
 parts = candidates[0].get("content", {}).get("parts", [])
+
 result = "\n".join(
     part.get("text", "")
     for part in parts
@@ -149,5 +182,5 @@ metadata = {
     encoding="utf-8"
 )
 
-print(f"Song package saved successfully: {output_dir}")
+print("Song package saved successfully:", output_dir)
 print("Status: Awaiting Gemini music generation.")
