@@ -1,0 +1,11 @@
+{
+  "project_id": "first-song-001",
+  "song_title": "My First Dream",
+  "genre": "Pop",
+  "vocal": "Female",
+  "duration": "Standard",
+  "mood": "Powerful, catchy and emotional",
+  "status": "Song package created - awaiting music generation",
+  "audio_file": null,
+  "created_by": "Humble Music Employees"
+}
