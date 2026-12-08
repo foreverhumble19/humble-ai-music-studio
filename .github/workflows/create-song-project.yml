@@ -1,0 +1,97 @@
+
+name: Create Music Project
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Unique song project ID"
+        required: true
+        type: string
+      song_title:
+        description: "Song title or working title"
+        required: true
+        type: string
+      genre:
+        description: "Music genre"
+        required: true
+        type: choice
+        options:
+          - K-pop
+          - Pop
+          - Rock
+          - R&B
+          - EDM
+          - Hip-hop
+          - Ballad
+          - Cinematic
+          - Any genre
+      vocal:
+        description: "Vocal style"
+        required: true
+        type: choice
+        options:
+          - Male
+          - Female
+          - Male and Female duet
+          - Instrumental
+      duration:
+        description: "Song length"
+        required: true
+        type: choice
+        options:
+          - Standard
+          - Short
+      mood:
+        description: "Song mood"
+        required: true
+        type: string
+        default: "Powerful, catchy and emotional"
+      notes:
+        description: "Additional instructions"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: music-project-${{ inputs.project_id }}
+  cancel-in-progress: false
+
+jobs:
+  create-song-project:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Get repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install requests
+
+      - name: Create song project
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          PROJECT_ID: ${{ inputs.project_id }}
+          SONG_TITLE: ${{ inputs.song_title }}
+          GENRE: ${{ inputs.genre }}
+          VOCAL: ${{ inputs.vocal }}
+          DURATION: ${{ inputs.duration }}
+          MOOD: ${{ inputs.mood }}
+          NOTES: ${{ inputs.notes }}
+        run: python scripts/create_song.py
+
+      - name: Save project files
+        run: |
+          git config user.name "Humble Music Employees"
+          git config user.email "actions@github.com"
+          git add projects/
+          git diff --cached --quiet || git commit -m "Create music project ${{ inputs.project_id }}"
+          git push
