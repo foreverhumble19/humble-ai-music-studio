@@ -104,6 +104,9 @@ form{display:grid;gap:13px}
   color:var(--green);font-weight:700;
 }
 .btn:hover{background:#22f08f25}
+.btn:disabled,.approve-btn:disabled{
+  opacity:.5;cursor:not-allowed;
+}
 .primary{
   background:linear-gradient(180deg,#43ffa5,#16d57e);
   border:0;color:#02140c;padding:13px;
@@ -159,6 +162,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
   padding:10px;border-radius:9px;
   background:#22f08f12;color:var(--green);font-size:13px;
 }
+.review-status{
+  padding:10px;border-radius:9px;
+  background:#22f08f12;color:var(--green);
+  font-size:13px;margin:12px 0;
+}
+.review-actions{
+  display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;
+}
+.approve-btn{
+  background:linear-gradient(180deg,#43ffa5,#16d57e);
+  border:0;color:#02140c;padding:10px 14px;
+  border-radius:10px;font-weight:800;
+}
+.reject-btn{border-color:var(--red);color:var(--red)}
+.review-note{
+  font-size:12px;color:var(--muted);margin-top:12px;
+}
 [hidden]{display:none!important}
 @media(max-width:950px){
   .grid{grid-template-columns:1fr 1fr}
@@ -193,12 +213,14 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
       <div class="sub">CREATE • PRODUCE • INSPIRE</div>
     </div>
   </div>
+
   <nav id="nav">
     <a href="#home" data-page="home">Home</a>
     <a href="#studio" data-page="studio">Studio</a>
     <a href="#library" data-page="library">Library</a>
     <a href="#settings" data-page="settings">Settings</a>
   </nav>
+
   <div class="status"><span class="dot"></span>Office open</div>
 </header>
 
@@ -211,18 +233,21 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     <div class="role">Music Director</div>
     <div class="work" id="alex-status">Waiting for a song idea</div>
   </article>
+
   <article class="panel employee">
     <div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div>
     <h3>Mia</h3>
     <div class="role">Songwriter</div>
     <div class="work" id="mia-status">Waiting for a project</div>
   </article>
+
   <article class="panel employee">
     <div class="avatar"><img src="img/leo.webp" alt="Leo - Composer" loading="eager"></div>
     <h3>Leo</h3>
     <div class="role">Composer</div>
     <div class="work" id="leo-status">Waiting for a project</div>
   </article>
+
   <article class="panel employee">
     <div class="avatar"><img src="img/sofia.webp" alt="Sofia - Music Producer" loading="eager"></div>
     <h3>Sofia</h3>
@@ -250,20 +275,31 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     <div class="two">
       <label>Genre
         <select id="genre">
-          <option>K-pop</option><option>Pop</option><option>Rock</option>
-          <option>R&B</option><option>EDM</option><option>Hip-hop</option>
-          <option>Ballad</option><option>Cinematic</option><option>Other</option>
+          <option>K-pop</option>
+          <option>Pop</option>
+          <option>Rock</option>
+          <option>R&B</option>
+          <option>EDM</option>
+          <option>Hip-hop</option>
+          <option>Ballad</option>
+          <option>Cinematic</option>
+          <option>Other</option>
         </select>
       </label>
+
       <label>Vocals
         <select id="vocal">
-          <option>Male</option><option>Female</option>
-          <option>Male and Female duet</option><option>Instrumental</option>
+          <option>Male</option>
+          <option>Female</option>
+          <option>Male and Female duet</option>
+          <option>Instrumental</option>
         </select>
       </label>
+
       <label>BPM
         <input id="bpm" type="number" min="50" max="220" value="120">
       </label>
+
       <label>Duration
         <select id="duration">
           <option value="Standard">Standard</option>
@@ -274,9 +310,12 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
     <label>Mood
       <select id="mood">
-        <option>Happy</option><option>Emotional</option>
-        <option>Powerful</option><option>Calm</option>
-        <option>Inspirational</option><option>Dramatic</option>
+        <option>Happy</option>
+        <option>Emotional</option>
+        <option>Powerful</option>
+        <option>Calm</option>
+        <option>Inspirational</option>
+        <option>Dramatic</option>
       </select>
     </label>
 
@@ -286,20 +325,26 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
       <label class="choice">
         <input type="radio" name="lyrics-mode" value="manual">
-        <span><strong>1. Write My Own Lyrics</strong>
-        <small>Enter your own lyrics. Mia will preserve your words.</small></span>
+        <span>
+          <strong>1. Write My Own Lyrics</strong>
+          <small>Enter your own lyrics. Mia will preserve your words.</small>
+        </span>
       </label>
 
       <label class="choice">
         <input type="radio" name="lyrics-mode" value="generate" checked>
-        <span><strong>2. Generate Lyrics for Me</strong>
-        <small>Mia will write original lyrics based on your song idea and settings.</small></span>
+        <span>
+          <strong>2. Generate Lyrics for Me</strong>
+          <small>Mia will write original lyrics based on your song idea and settings.</small>
+        </span>
       </label>
 
       <label class="choice">
         <input type="radio" name="lyrics-mode" value="improve">
-        <span><strong>3. Help Me Improve My Lyrics</strong>
-        <small>Mia will improve your existing lyrics while keeping your original idea.</small></span>
+        <span>
+          <strong>3. Help Me Improve My Lyrics</strong>
+          <small>Mia will improve your existing lyrics while keeping your original idea.</small>
+        </span>
       </label>
 
       <label style="margin-top:14px">Lyrics language
@@ -311,7 +356,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
       </label>
 
       <label id="lyrics-input-label" style="margin-top:12px" hidden>
-        Your existing lyrics
+        <span id="lyrics-input-title">Your existing lyrics</span>
         <textarea id="lyrics" maxlength="12000"
           placeholder="Paste or write your lyrics here..."></textarea>
       </label>
@@ -330,13 +375,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <section class="panel page" data-pages="settings" id="settings">
   <h2>⚙ Studio Settings</h2>
+
   <form id="settings-form">
     <label>GitHub repository
       <input id="repo" placeholder="username/humble-ai-music-studio">
     </label>
+
     <p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p>
     <button class="btn" type="submit">Save Settings</button>
   </form>
+
   <p class="error" id="settings-error"></p>
 </section>
 
@@ -346,14 +394,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <section class="panel page" data-pages="home studio">
   <h2>Production Pipeline</h2>
+
   <div class="steps">
     <div class="step"><b>1</b>Idea</div>
     <div class="step"><b>2</b>Lyrics</div>
     <div class="step"><b>3</b>Music</div>
     <div class="step"><b>4</b>Saved</div>
   </div>
+
   <p class="muted" style="margin-top:16px">
-    Your lyrics are saved with each project. Review and approve them before music production.
+    Your lyrics must be reviewed and approved before music production.
   </p>
 </section>
 
@@ -392,6 +442,15 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
   </p>
 </section>
 
+<section class="panel page" data-pages="home library" id="lyrics-review">
+  <h2>♫ Lyrics Review — Your Approval</h2>
+  <p class="muted">Select a song from your library to review and edit its lyrics.</p>
+
+  <div id="review-content">
+    <p class="empty">No song selected. Click Review on a project in your Music Library.</p>
+  </div>
+</section>
+
 </div>
 </div>
 </main>
@@ -406,14 +465,22 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 const KEY="humble-music-studio-v2";
 const $=id=>document.getElementById(id);
 
-let state={projects:[],activity:[],repo:""};
+let state={
+  projects:[],
+  activity:[],
+  repo:"",
+  activeReviewId:null
+};
 
 try{
   const saved=JSON.parse(localStorage.getItem(KEY));
+
   if(saved&&Array.isArray(saved.projects)){
     state={...state,...saved};
   }
-}catch(e){}
+}catch(e){
+  console.error("Could not load saved projects:",e);
+}
 
 function save(){
   try{
@@ -425,7 +492,11 @@ function save(){
 
 function escapeHTML(value){
   return String(value??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+    "&":"&amp;",
+    "<":"&lt;",
+    ">":"&gt;",
+    '"':"&quot;",
+    "'":"&#39;"
   })[c]);
 }
 
@@ -434,6 +505,7 @@ function addActivity(message){
     message,
     time:new Date().toLocaleString()
   });
+
   state.activity=state.activity.slice(0,20);
 }
 
@@ -445,10 +517,16 @@ function lyricsModeName(mode){
   }[mode]||"Generate Lyrics for Me";
 }
 
+function lyricsStatus(p){
+  return p.lyricsStatus||"Waiting for review";
+}
+
 function render(){
   renderProjects();
   renderActivity();
   renderEmployees();
+  renderReview();
+
   $("project-count").textContent=
     state.projects.length+" projects saved in this browser.";
 }
@@ -457,12 +535,18 @@ function renderProjects(){
   const query=$("search").value.toLowerCase().trim();
 
   const list=state.projects.filter(p=>
-    (p.title+" "+p.genre+" "+p.mood+" "+(p.lyrics||"")+" "+lyricsModeName(p.lyricsMode))
-    .toLowerCase().includes(query)
+    (
+      (p.title||"")+" "+
+      (p.genre||"")+" "+
+      (p.mood||"")+" "+
+      (p.lyrics||"")+" "+
+      lyricsModeName(p.lyricsMode)
+    ).toLowerCase().includes(query)
   );
 
   if(!list.length){
-    $("songs").innerHTML='<li class="empty">No projects found. Prepare a song to begin.</li>';
+    $("songs").innerHTML=
+      '<li class="empty">No projects found. Prepare a song to begin.</li>';
     return;
   }
 
@@ -470,12 +554,19 @@ function renderProjects(){
     <li class="song">
       <div>
         <div class="song-title">${escapeHTML(p.title)}</div>
+
         <div class="song-info">
-          ${escapeHTML(p.genre)} • ${escapeHTML(p.vocal)} • ${escapeHTML(p.duration)}
-          <br>${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(p.lyricsStatus||"Pending")}
+          ${escapeHTML(p.genre)} •
+          ${escapeHTML(p.vocal)} •
+          ${escapeHTML(p.duration)}
+          <br>
+          ${escapeHTML(lyricsModeName(p.lyricsMode))} •
+          ${escapeHTML(lyricsStatus(p))}
         </div>
       </div>
+
       <div class="song-actions">
+        <button class="btn" data-review="${escapeHTML(p.id)}">Review</button>
         <button class="btn" data-copy="${escapeHTML(p.id)}">Copy</button>
         <button class="btn" data-delete="${escapeHTML(p.id)}">Delete</button>
       </div>
@@ -485,14 +576,17 @@ function renderProjects(){
 
 function renderActivity(){
   if(!state.activity.length){
-    $("activity").innerHTML='<li class="empty">No activity yet.</li>';
+    $("activity").innerHTML=
+      '<li class="empty">No activity yet.</li>';
     return;
   }
 
   $("activity").innerHTML=state.activity.map(a=>`
     <li>
       <span>${escapeHTML(a.message)}</span>
-      <span class="muted" style="font-size:11px">${escapeHTML(a.time)}</span>
+      <span class="muted" style="font-size:11px">
+        ${escapeHTML(a.time)}
+      </span>
     </li>
   `).join("");
 }
@@ -500,14 +594,134 @@ function renderActivity(){
 function renderEmployees(){
   const p=state.projects[0];
 
-  $("alex-status").textContent=p?"Planning: "+p.title:"Waiting for a song idea";
+  $("alex-status").textContent=p
+    ?"Planning: "+p.title
+    :"Waiting for a song idea";
 
   $("mia-status").textContent=p
-    ?lyricsModeName(p.lyricsMode)+" — "+(p.lyricsStatus||"Pending")
+    ?lyricsModeName(p.lyricsMode)+" — "+lyricsStatus(p)
     :"Waiting for a project";
 
-  $("leo-status").textContent=p?"Waiting for approved lyrics":"Waiting for a project";
-  $("sofia-status").textContent=p?"Waiting for production connection":"Waiting for a project";
+  $("leo-status").textContent=!p
+    ?"Waiting for a project"
+    :p.lyricsApproved===true
+      ?"Lyrics approved — ready for composition"
+      :"Waiting for approved lyrics";
+
+  $("sofia-status").textContent=p
+    ?"Waiting for production connection"
+    :"Waiting for a project";
+}
+
+function renderReview(){
+  const box=$("review-content");
+
+  const p=state.projects.find(
+    x=>x.id===state.activeReviewId
+  );
+
+  if(!p){
+    box.innerHTML=
+      '<p class="empty">No song selected. Click Review on a project in your Music Library.</p>';
+    return;
+  }
+
+  const approved=p.lyricsApproved===true;
+
+  box.innerHTML=`
+    <h3>${escapeHTML(p.title)}</h3>
+
+    <div class="review-status">
+      Status: <strong>${escapeHTML(lyricsStatus(p))}</strong>
+    </div>
+
+    <p class="muted">
+      ${escapeHTML(lyricsModeName(p.lyricsMode))} •
+      ${escapeHTML(p.lyricsLanguage||"English")}
+    </p>
+
+    <label>
+      Edit or enter your lyrics
+      <textarea id="review-lyrics" maxlength="12000"
+        placeholder="Enter or paste your lyrics here...">${escapeHTML(p.lyrics||"")}</textarea>
+    </label>
+
+    <div class="review-actions">
+      <button class="btn" id="save-lyrics">Save Changes</button>
+
+      <button class="approve-btn" id="approve-lyrics">
+        ${approved?"Reapprove Lyrics":"Approve Lyrics"}
+      </button>
+
+      <button class="btn reject-btn" id="reject-lyrics">
+        Request Changes
+      </button>
+    </div>
+
+    <p class="review-note">
+      ${approved
+        ?"Your lyrics are approved. Leo is cleared for composition in the website workflow."
+        :"Leo is waiting. Your lyrics must be approved before composition."}
+    </p>
+  `;
+
+  $("save-lyrics").addEventListener("click",()=>{
+    const newLyrics=$("review-lyrics").value.trim();
+
+    if(!newLyrics){
+      alert("Please enter lyrics before saving.");
+      return;
+    }
+
+    p.lyrics=newLyrics;
+    p.lyricsApproved=false;
+    p.lyricsStatus="Saved — awaiting approval";
+    p.lyricsUpdatedAt=new Date().toISOString();
+
+    addActivity("Lyrics saved; approval required: "+p.title);
+
+    save();
+    render();
+
+    alert("Lyrics saved. Please approve them when you're ready.");
+  });
+
+  $("approve-lyrics").addEventListener("click",()=>{
+    const newLyrics=$("review-lyrics").value.trim();
+
+    if(!newLyrics){
+      alert("Please enter lyrics before approving.");
+      return;
+    }
+
+    p.lyrics=newLyrics;
+    p.lyricsApproved=true;
+    p.lyricsStatus="Approved";
+    p.lyricsApprovedAt=new Date().toISOString();
+
+    addActivity("Lyrics approved: "+p.title);
+
+    save();
+    render();
+
+    alert("Lyrics approved! Leo is cleared for composition in the website workflow.");
+  });
+
+  $("reject-lyrics").addEventListener("click",()=>{
+    const newLyrics=$("review-lyrics").value.trim();
+
+    p.lyrics=newLyrics;
+    p.lyricsApproved=false;
+    p.lyricsStatus="Changes requested";
+    p.lyricsUpdatedAt=new Date().toISOString();
+
+    addActivity("Changes requested for lyrics: "+p.title);
+
+    save();
+    render();
+
+    alert("Changes requested. Edit the lyrics and approve them when ready.");
+  });
 }
 
 function projectText(p){
@@ -522,7 +736,8 @@ function projectText(p){
     "mood: "+p.mood,
     "lyrics_mode: "+lyricsModeName(p.lyricsMode),
     "lyrics_language: "+p.lyricsLanguage,
-    "lyrics_status: "+p.lyricsStatus,
+    "lyrics_status: "+lyricsStatus(p),
+    "lyrics_approved: "+(p.lyricsApproved===true),
     "lyrics_request: "+p.lyricsRequest,
     "lyrics:\n"+(p.lyrics||"")
   ].join("\n");
@@ -544,15 +759,22 @@ async function copyText(text){
 }
 
 function updateLyricsFields(){
-  const mode=document.querySelector('input[name="lyrics-mode"]:checked').value;
+  const selected=document.querySelector(
+    'input[name="lyrics-mode"]:checked'
+  );
+
+  const mode=selected?selected.value:"generate";
   const showInput=mode==="manual"||mode==="improve";
 
   $("lyrics-input-label").hidden=!showInput;
-  $("lyrics-input-label").firstChild.textContent=
-    mode==="improve"?"Existing lyrics to improve":"Your lyrics";
+
+  $("lyrics-input-title").textContent=
+    mode==="improve"
+      ?"Existing lyrics to improve"
+      :"Your lyrics";
 
   $("lyrics-help").textContent={
-    manual:"Your lyrics will be preserved exactly as entered. Mia will prepare them for production.",
+    manual:"Your lyrics will be preserved exactly as entered. You can review and approve them before production.",
     generate:"Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.",
     improve:"Mia will be asked to improve your lyrics while preserving the original story and meaning."
   }[mode];
@@ -567,7 +789,12 @@ $("song-form").addEventListener("submit",function(e){
 
   const title=$("title").value.trim();
   const bpm=Number($("bpm").value);
-  const lyricsMode=document.querySelector('input[name="lyrics-mode"]:checked').value;
+
+  const selected=document.querySelector(
+    'input[name="lyrics-mode"]:checked'
+  );
+
+  const lyricsMode=selected?selected.value:"generate";
   const lyrics=$("lyrics").value.trim();
 
   if(!title){
@@ -602,17 +829,25 @@ $("song-form").addEventListener("submit",function(e){
     lyricsMode,
     lyricsLanguage:$("lyrics-language").value,
     lyrics,
-    lyricsApproved:lyricsMode==="manual",
-    lyricsStatus:lyricsMode==="manual"?"Awaiting your final review":"Waiting for Mia",
+    lyricsApproved:false,
+    lyricsStatus:lyricsMode==="manual"
+      ?"Awaiting your final review"
+      :lyricsMode==="improve"
+        ?"Waiting for Mia"
+        :"Waiting for Mia",
+
     lyricsRequest:lyricsMode==="generate"
       ?"Write original lyrics using the song idea, genre, mood, and language."
       :lyricsMode==="improve"
-      ?"Improve the supplied lyrics while preserving the original meaning, story, and emotion."
-      :"Use the supplied lyrics without changing the words.",
+        ?"Improve the supplied lyrics while preserving the original meaning, story, and emotion."
+        :"Use the supplied lyrics without changing the words.",
+
     created:new Date().toISOString()
   };
 
   state.projects.unshift(p);
+  state.activeReviewId=p.id;
+
   addActivity("Song project prepared: "+title);
   addActivity("Lyrics option selected: "+lyricsModeName(lyricsMode));
 
@@ -640,18 +875,21 @@ function showResult(p){
     ["mood",p.mood],
     ["lyrics_mode",lyricsModeName(p.lyricsMode)],
     ["lyrics_language",p.lyricsLanguage],
-    ["lyrics_status",p.lyricsStatus],
+    ["lyrics_status",lyricsStatus(p)],
     ["lyrics",p.lyrics||"(Waiting for Mia or your lyrics)"]
   ];
 
   box.innerHTML=`
     <h3>Project prepared: ${escapeHTML(p.title)}</h3>
+
     <p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))}</p>
+
     <div class="approval">
       ${p.lyricsMode==="generate"||p.lyricsMode==="improve"
         ?"Mia's AI connection is not active yet. Your lyrics request has been saved."
-        :"Your lyrics have been saved. Review them before production."}
+        :"Your lyrics have been saved. Review and approve them before production."}
     </div>
+
     <dl class="kv" style="margin-top:12px">
       ${fields.map((f,i)=>`
         <div>
@@ -661,8 +899,11 @@ function showResult(p){
         </div>
       `).join("")}
     </dl>
+
     <div class="row" style="margin-top:12px">
       <button class="btn" id="copy-all">Copy Complete Song Package</button>
+      <button class="btn" id="open-review">Open Lyrics Review</button>
+
       ${state.repo?`
         <a class="btn" target="_blank" rel="noopener"
           href="https://github.com/${encodeURIComponent(state.repo.split("/")[0])}/${encodeURIComponent(state.repo.split("/")[1])}/actions">
@@ -678,24 +919,60 @@ function showResult(p){
     });
   });
 
-  $("copy-all").addEventListener("click",()=>copyText(projectText(p)));
+  $("copy-all").addEventListener("click",()=>{
+    copyText(projectText(p));
+  });
+
+  $("open-review").addEventListener("click",()=>{
+    state.activeReviewId=p.id;
+    renderReview();
+
+    $("lyrics-review").scrollIntoView({
+      behavior:"smooth",
+      block:"center"
+    });
+  });
 }
 
 $("songs").addEventListener("click",function(e){
+  const reviewButton=e.target.closest("[data-review]");
   const copyButton=e.target.closest("[data-copy]");
   const deleteButton=e.target.closest("[data-delete]");
 
+  if(reviewButton){
+    state.activeReviewId=reviewButton.dataset.review;
+
+    renderReview();
+
+    $("lyrics-review").scrollIntoView({
+      behavior:"smooth",
+      block:"center"
+    });
+  }
+
   if(copyButton){
-    const p=state.projects.find(x=>x.id===copyButton.dataset.copy);
+    const p=state.projects.find(
+      x=>x.id===copyButton.dataset.copy
+    );
+
     if(p)copyText(projectText(p));
   }
 
   if(deleteButton){
     const id=deleteButton.dataset.delete;
-    if(!confirm("Delete this project from the browser library?"))return;
+
+    if(!confirm("Delete this project from the browser library?")){
+      return;
+    }
 
     state.projects=state.projects.filter(p=>p.id!==id);
+
+    if(state.activeReviewId===id){
+      state.activeReviewId=null;
+    }
+
     addActivity("Project deleted from browser library");
+
     save();
     render();
   }
@@ -709,13 +986,16 @@ $("settings-form").addEventListener("submit",function(e){
   const repo=$("repo").value.trim();
 
   if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    $("settings-error").textContent="Enter your repository as owner/repository.";
+    $("settings-error").textContent=
+      "Enter your repository as owner/repository.";
     return;
   }
 
   $("settings-error").textContent="";
   state.repo=repo;
+
   save();
+
   alert("Settings saved!");
 });
 
@@ -738,7 +1018,9 @@ function showPage(){
 window.addEventListener("hashchange",showPage);
 
 document.querySelectorAll(".avatar img").forEach(img=>{
-  img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src));
+  img.addEventListener("error",()=>{
+    console.error("Employee image failed to load:",img.src);
+  });
 });
 
 $("repo").value=state.repo||"";
