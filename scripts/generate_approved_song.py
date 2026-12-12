@@ -1,5 +1,6 @@
 
 import os
+import json
 from gradio_client import Client
 
 SPACE_URL = "https://ace-music-ace-step-v1-5.hf.space"
@@ -11,47 +12,41 @@ def main():
         raise RuntimeError("HF_TOKEN is missing.")
 
     print("Connecting to ACE-Step...")
-
     client = Client(SPACE_URL, token=token)
 
-    print("\nCONNECTED")
-    print("Inspecting available API endpoints...")
+    print("\nConnected successfully.")
 
     api = client.view_api(
         return_format="dict",
         print_info=False
     )
 
-    print("\n================================")
-    print("API CONFIGURATION TYPE")
-    print("================================")
-    print(type(api))
+    endpoints = api.get("named_endpoints", {})
 
-    print("\n================================")
-    print("AVAILABLE API NAMES")
-    print("================================")
+    if "/generation_wrapper" not in endpoints:
+        raise RuntimeError(
+            "The /generation_wrapper endpoint was not found."
+        )
 
-    if isinstance(api, dict):
-        print("TOP LEVEL KEYS:", list(api.keys()))
+    endpoint = endpoints["/generation_wrapper"]
 
-        for key, value in api.items():
-            print(f"\nSECTION: {key}")
-            print("TYPE:", type(value))
+    print("\n=========================================")
+    print("GENERATION WRAPPER DETAILS")
+    print("=========================================")
 
-            if isinstance(value, dict):
-                for name in value.keys():
-                    print("API:", name)
+    print(json.dumps(
+        endpoint,
+        indent=2,
+        ensure_ascii=False,
+        default=str
+    ))
 
-            elif isinstance(value, list):
-                for item in value:
-                    print(item)
-
-    print("\n================================")
+    print("\n=========================================")
     print("INSPECTION COMPLETE")
-    print("No music generated.")
-    print("No files uploaded.")
-    print("No metadata changed.")
-    print("================================")
+    print("No music was generated.")
+    print("No Google Drive files were uploaded.")
+    print("No project metadata was changed.")
+    print("=========================================")
 
 if __name__ == "__main__":
     main()
