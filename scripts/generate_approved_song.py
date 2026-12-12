@@ -1,191 +1,79 @@
 
-import json
 import os
-import re
-from pathlib import Path
-
+import sys
 from gradio_client import Client
-
-
-# =========================================
-# 1. PROJECT CONFIGURATION
-# =========================================
-
-ROOT = Path(__file__).resolve().parents[1]
-PROJECT_ID = os.environ["PROJECT_ID"]
-
-if not re.fullmatch(r"[A-Za-z0-9_-]+", PROJECT_ID):
-    raise ValueError("Invalid project ID.")
-
-PROJECT_DIR = ROOT / "projects" / PROJECT_ID
-
-METADATA_FILE = PROJECT_DIR / "metadata.json"
-PACKAGE_FILE = PROJECT_DIR / "song_package.md"
 
 SPACE_URL = "https://ace-music-ace-step-v1-5.hf.space"
 
+def main():
+    token = os.environ.get("HF_TOKEN")
 
-# =========================================
-# 2. VERIFY PROJECT FILES
-# =========================================
+    if not token:
+        raise RuntimeError("HF_TOKEN GitHub Secret is missing.")
 
-if not METADATA_FILE.exists():
-    raise FileNotFoundError("metadata.json is missing.")
+    print("Connecting to ACE-Step...")
 
-if not PACKAGE_FILE.exists():
-    raise FileNotFoundError("song_package.md is missing.")
-
-metadata = json.loads(
-    METADATA_FILE.read_text(encoding="utf-8")
-)
-
-package = PACKAGE_FILE.read_text(encoding="utf-8")
-
-if metadata.get("project_id") != PROJECT_ID:
-    raise RuntimeError("Project ID does not match metadata.")
-
-if metadata.get("status") != "Approved for generation":
-    raise RuntimeError(
-        "Generation blocked. Project has not been approved. "
-        f"Current status: {metadata.get('status')}"
+    client = Client(
+        SPACE_URL,
+        token=token
     )
 
-print("Project:", PROJECT_ID)
-print("Song:", metadata.get("song_title"))
-print("Genre:", metadata.get("genre"))
-print("Vocal:", metadata.get("vocal"))
-print("Instrumental:", metadata.get("instrumental"))
-print("=========================================")
+    print("Connected successfully.")
 
+    config = client.config
 
-# =========================================
-# 3. CONNECT TO ACE-STEP
-# =========================================
+    components = {
+        item["id"]: item
+        for item in config.get("components", [])
+    }
 
-print("Connecting to ACE-Step...")
+    target = None
 
-client = Client(
-    SPACE_URL,
-    token=os.environ["HF_TOKEN"]
-)
+    for dependency in config.get("dependencies", []):
+        if dependency.get("api_name") == "/generation_wrapper":
+            target = dependency
+            break
 
-print("Connected successfully.")
+    if target is None:
+        raise RuntimeError(
+            "Could not find /generation_wrapper in ACE-Step configuration."
+        )
 
+    print("\n=========================================")
+    print("ACE-STEP LIVE DEFAULT VALUES")
+    print("=========================================")
 
-# =========================================
-# 4. INSPECT LIVE API
-# =========================================
+    inputs = target.get("inputs", [])
 
-print("\nInspecting ACE-Step API...")
+    print("Total inputs:", len(inputs))
 
-api_info = client.view_api(
-    return_format="dict",
-    print_info=False
-)
+    for index, component_id in enumerate(inputs):
+        component = components.get(component_id, {})
+        props = component.get("props", {})
 
-named_endpoints = api_info.get("named_endpoints", {})
+        label = props.get("label")
+        default = props.get("value")
+        component_type = component.get("type")
 
-if "/generation_wrapper" not in named_endpoints:
-    print("\nAvailable endpoints:")
+        choices = props.get("choices")
 
-    for endpoint_name in named_endpoints:
-        print(endpoint_name)
+        print("-----------------------------------------")
+        print("INPUT NUMBER:", index)
+        print("COMPONENT ID:", component_id)
+        print("LABEL:", label)
+        print("COMPONENT:", component_type)
+        print("DEFAULT VALUE:", repr(default))
 
-    raise RuntimeError(
-        "The /generation_wrapper endpoint was not found."
-    )
-
-endpoint = named_endpoints["/generation_wrapper"]
-
-parameters = endpoint.get("parameters", [])
-
-print("\n")
-print("=========================================")
-print("ACE-STEP INPUT SCHEMA")
-print("=========================================")
-
-for index, parameter in enumerate(parameters):
-
-    print("\nINPUT NUMBER:", index)
-
-    print(
-        "LABEL:",
-        parameter.get("label")
-    )
-
-    print(
-        "COMPONENT:",
-        parameter.get("component")
-    )
-
-    print(
-        "TYPE:",
-        parameter.get("python_type")
-    )
-
-    print(
-        "EXAMPLE:",
-        parameter.get("example_input")
-    )
-
-    print(
-        "DESCRIPTION:",
-        parameter.get("description")
-    )
-
-    print(
-        "OPTIONS:",
-        parameter.get("choices")
-    )
+        if choices:
+            print("CHOICES:", repr(choices))
 
     print("-----------------------------------------")
+    print("=========================================")
+    print("INSPECTION COMPLETE")
+    print("No music was generated.")
+    print("No Google Drive files were uploaded.")
+    print("No project metadata was changed.")
+    print("=========================================")
 
-
-# =========================================
-# 5. SHOW OUTPUT INFORMATION
-# =========================================
-
-print("\n")
-print("=========================================")
-print("ACE-STEP OUTPUT SCHEMA")
-print("=========================================")
-
-for index, output in enumerate(endpoint.get("returns", [])):
-
-    print("\nOUTPUT NUMBER:", index)
-
-    print(
-        "LABEL:",
-        output.get("label")
-    )
-
-    print(
-        "TYPE:",
-        output.get("type")
-    )
-
-    print(
-        "COMPONENT:",
-        output.get("component")
-    )
-
-    print("-----------------------------------------")
-
-
-# =========================================
-# 6. STOP BEFORE GENERATION
-# =========================================
-
-print("\n=========================================")
-print("API INSPECTION COMPLETE")
-print("=========================================")
-
-print("Project:", PROJECT_ID)
-print("No music was generated.")
-print("No Google Drive files were uploaded.")
-print("No project metadata was changed.")
-
-raise SystemExit(
-    "Diagnostic completed successfully. "
-    "Use the printed schema to configure generation."
-)
+if __name__ == "__main__":
+    main()
