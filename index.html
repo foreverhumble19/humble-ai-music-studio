@@ -6,1029 +6,197 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#04100c">
 <title>Humble AI Music Studio</title>
-
 <style>
-:root {
-  color-scheme: dark;
-  --bg:#04100c;
-  --panel:#08241b;
-  --field:#05160f;
-  --line:#1c7a52;
-  --green:#22f08f;
-  --muted:#8cb9a3;
-  --white:#e9fff5;
-  --red:#ff7a7a;
-}
+:root{color-scheme:dark;--bg:#04100c;--panel:#08241b;--field:#05160f;--line:#1c7a52;--green:#22f08f;--muted:#8cb9a3;--white:#e9fff5;--red:#ff7a7a}
 *{box-sizing:border-box}
-body{
-  margin:0;padding:20px;
-  background:radial-gradient(ellipse at top,#103c29 0%,#04100c 55%);
-  color:var(--white);
-  font:15px/1.5 "Segoe UI",system-ui,sans-serif;
-  min-height:100vh;
-}
-button,input,select,textarea{font:inherit}
-button{cursor:pointer}
-a{color:var(--green)}
+body{margin:0;padding:20px;background:radial-gradient(ellipse at top,#103c29 0%,#04100c 55%);color:var(--white);font:15px/1.5 "Segoe UI",system-ui,sans-serif;min-height:100vh}
+button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:var(--green)}
 .wrap{max-width:1350px;margin:auto}
-header{
-  display:flex;justify-content:space-between;align-items:center;
-  flex-wrap:wrap;gap:16px;margin-bottom:24px;
-}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px;margin-bottom:24px}
 .brand{display:flex;align-items:center;gap:12px}
-.logo{
-  width:54px;height:54px;border:2px solid var(--green);
-  border-radius:15px;display:grid;place-items:center;
-  color:var(--green);font-size:27px;box-shadow:0 0 20px #22f08f55;
-}
-h1{font-size:clamp(20px,3vw,30px);margin:0;line-height:1.1}
-h1 span{display:block;color:var(--green)}
-.sub{font-size:12px;color:var(--muted)}
-nav{display:flex;gap:6px;flex-wrap:wrap}
-nav a{
-  padding:9px 14px;border:1px solid var(--line);
-  border-radius:10px;text-decoration:none;color:var(--white);
-}
-nav a.active{background:#22f08f20;color:var(--green)}
-.status{color:var(--green);font-weight:700}
-.dot{
-  display:inline-block;width:9px;height:9px;border-radius:50%;
-  background:var(--green);box-shadow:0 0 10px var(--green);margin-right:7px;
-}
-.panel{
-  background:#08241bd9;border:1px solid var(--line);
-  border-radius:17px;padding:18px;min-width:0;
-  box-shadow:0 0 20px #22f08f12;
-}
-h2{font-size:18px;margin:0 0 15px}
-h3{margin:0}
-.muted{color:var(--muted)}
-main{display:grid;gap:18px}
-.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
-.employee{text-align:center;overflow:hidden}
-.avatar{
-  width:100%;height:240px;margin:0 auto 12px;
-  display:flex;align-items:center;justify-content:center;
-  background:transparent;overflow:hidden;
-}
-.avatar img{
-  display:block;visibility:visible;opacity:1;
-  width:100%;height:100%;max-width:240px;
-  object-fit:contain;object-position:center;
-  position:relative;z-index:2;transition:transform .3s ease;
-}
-.employee:hover .avatar img{transform:scale(1.04)}
-.employee h3{font-size:17px}
-.role{color:var(--green);font-size:13px;font-weight:700}
-.work{
-  margin-top:10px;padding:8px;border-radius:9px;
-  background:var(--field);font-size:12px;color:var(--muted);
-}
-.grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:18px;align-items:start;
-}
-.col{display:grid;gap:18px;min-width:0}
+.logo{width:54px;height:54px;border:2px solid var(--green);border-radius:15px;display:grid;place-items:center;color:var(--green);font-size:27px;box-shadow:0 0 20px #22f08f55}
+h1{font-size:clamp(20px,3vw,30px);margin:0;line-height:1.1}h1 span{display:block;color:var(--green)}.sub{font-size:12px;color:var(--muted)}
+nav{display:flex;gap:6px;flex-wrap:wrap}nav a{padding:9px 14px;border:1px solid var(--line);border-radius:10px;text-decoration:none;color:var(--white)}nav a.active{background:#22f08f20;color:var(--green)}
+.status{color:var(--green);font-weight:700}.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--green);box-shadow:0 0 10px var(--green);margin-right:7px}
+.panel{background:#08241bd9;border:1px solid var(--line);border-radius:17px;padding:18px;min-width:0;box-shadow:0 0 20px #22f08f12}
+h2{font-size:18px;margin:0 0 15px}h3{margin:0}.muted{color:var(--muted)}
+main{display:grid;gap:18px}.team{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.employee{text-align:center;overflow:hidden}.avatar{width:100%;height:240px;margin:0 auto 12px;display:flex;align-items:center;justify-content:center;background:transparent;overflow:hidden}
+.avatar img{display:block;visibility:visible;opacity:1;width:100%;height:100%;max-width:240px;object-fit:contain;object-position:center;position:relative;z-index:2;transition:transform .3s ease}
+.employee:hover .avatar img{transform:scale(1.04)}.employee h3{font-size:17px}.role{color:var(--green);font-size:13px;font-weight:700}
+.work{margin-top:10px;padding:8px;border-radius:9px;background:var(--field);font-size:12px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:start}.col{display:grid;gap:18px;min-width:0}
 label{display:grid;gap:6px;font-size:13px;font-weight:600}
-input,select,textarea{
-  width:100%;padding:11px;border-radius:10px;
-  border:1px solid #174b37;background:var(--field);
-  color:var(--white);min-width:0;
-}
-textarea{min-height:95px;resize:vertical}
-form{display:grid;gap:13px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.btn{
-  border:1px solid var(--line);border-radius:10px;
-  padding:9px 13px;background:#22f08f12;
-  color:var(--green);font-weight:700;
-}
-.btn:hover{background:#22f08f25}
-.btn:disabled,.approve-btn:disabled{
-  opacity:.5;cursor:not-allowed;
-}
-.primary{
-  background:linear-gradient(180deg,#43ffa5,#16d57e);
-  border:0;color:#02140c;padding:13px;
-  border-radius:12px;font-weight:800;font-size:16px;
-}
-.primary:hover{filter:brightness(1.1)}
-.error{color:var(--red);font-size:13px}
-.result{
-  margin-top:15px;padding:14px;border:1px dashed var(--green);
-  border-radius:12px;background:#22f08f0b;
-}
-.result h3{color:var(--green);margin-bottom:8px}
-.kv{display:grid;gap:8px}
-.kv div{
-  display:grid;grid-template-columns:100px 1fr auto;
-  gap:8px;align-items:center;font-size:13px;
-}
-.kv dt{color:var(--muted)}
-.kv dd{margin:0;overflow-wrap:anywhere}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
-.step{text-align:center;font-size:12px;color:var(--muted)}
-.step b{
-  display:grid;place-items:center;width:40px;height:40px;
-  margin:0 auto 7px;border:2px solid var(--line);
-  border-radius:50%;color:var(--green);
-}
-.activity-list,.songs{list-style:none;padding:0;margin:0}
-.activity-list li,.song{
-  padding:11px 0;border-top:1px solid #174b37;
-  display:flex;justify-content:space-between;
-  gap:10px;align-items:center;
-}
-.song-title{font-weight:700;overflow-wrap:anywhere}
-.song-info{font-size:12px;color:var(--muted)}
-.song-actions{display:flex;gap:6px;flex-wrap:wrap}
-.empty{color:var(--muted);font-size:13px;padding:12px 0}
-.row{display:flex;gap:8px;flex-wrap:wrap}
-footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
-.choice{
-  display:flex;gap:10px;align-items:flex-start;
-  padding:12px;border:1px solid #174b37;
-  border-radius:10px;background:var(--field);
-  cursor:pointer;
-}
-.choice input{width:auto;margin-top:4px;accent-color:var(--green)}
-.choice strong{display:block;color:var(--white)}
-.choice small{display:block;color:var(--muted);font-weight:400}
-.lyrics-box{
-  padding:13px;border:1px solid var(--line);
-  border-radius:12px;background:#22f08f09;
-}
-.approval{
-  padding:10px;border-radius:9px;
-  background:#22f08f12;color:var(--green);font-size:13px;
-}
-.review-status{
-  padding:10px;border-radius:9px;
-  background:#22f08f12;color:var(--green);
-  font-size:13px;margin:12px 0;
-}
-.review-actions{
-  display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;
-}
-.approve-btn{
-  background:linear-gradient(180deg,#43ffa5,#16d57e);
-  border:0;color:#02140c;padding:10px 14px;
-  border-radius:10px;font-weight:800;
-}
-.reject-btn{border-color:var(--red);color:var(--red)}
-.review-note{
-  font-size:12px;color:var(--muted);margin-top:12px;
-}
+input,select,textarea{width:100%;padding:11px;border-radius:10px;border:1px solid #174b37;background:var(--field);color:var(--white);min-width:0}
+textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{border:1px solid var(--line);border-radius:10px;padding:9px 13px;background:#22f08f12;color:var(--green);font-weight:700}.btn:hover{background:#22f08f25}
+.btn:disabled,.approve-btn:disabled{opacity:.5;cursor:not-allowed}
+.primary{background:linear-gradient(180deg,#43ffa5,#16d57e);border:0;color:#02140c;padding:13px;border-radius:12px;font-weight:800;font-size:16px}.primary:hover{filter:brightness(1.1)}
+.error{color:var(--red);font-size:13px}.result{margin-top:15px;padding:14px;border:1px dashed var(--green);border-radius:12px;background:#22f08f0b}
+.result h3{color:var(--green);margin-bottom:8px}.kv{display:grid;gap:8px}.kv div{display:grid;grid-template-columns:100px 1fr auto;gap:8px;align-items:center;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{text-align:center;font-size:12px;color:var(--muted)}.step b{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 7px;border:2px solid var(--line);border-radius:50%;color:var(--green)}
+.activity-list,.songs{list-style:none;padding:0;margin:0}.activity-list li,.song{padding:11px 0;border-top:1px solid #174b37;display:flex;justify-content:space-between;gap:10px;align-items:center}
+.song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+.choice{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #174b37;border-radius:10px;background:var(--field);cursor:pointer}
+.choice input{width:auto;margin-top:4px;accent-color:var(--green)}.choice strong{display:block;color:var(--white)}.choice small{display:block;color:var(--muted);font-weight:400}
+.lyrics-box{padding:13px;border:1px solid var(--line);border-radius:12px;background:#22f08f09}.approval{padding:10px;border-radius:9px;background:#22f08f12;color:var(--green);font-size:13px}
+.review-status{padding:10px;border-radius:9px;background:#22f08f12;color:var(--green);font-size:13px;margin:12px 0}
+.review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.approve-btn{background:linear-gradient(180deg,#43ffa5,#16d57e);border:0;color:#02140c;padding:10px 14px;border-radius:10px;font-weight:800}
+.reject-btn{border-color:var(--red);color:var(--red)}.review-note{font-size:12px;color:var(--muted);margin-top:12px}
+.composition-package{margin-top:12px;padding:13px;border:1px solid var(--line);border-radius:12px;background:#22f08f09}
+.composition-package pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 "Segoe UI",system-ui,sans-serif;color:var(--white)}
 [hidden]{display:none!important}
-@media(max-width:950px){
-  .grid{grid-template-columns:1fr 1fr}
-  .avatar{height:200px}
-}
-@media(max-width:650px){
-  body{padding:12px}
-  .team{grid-template-columns:1fr 1fr}
-  .grid{grid-template-columns:1fr}
-  header{align-items:flex-start}
-  nav{width:100%}
-  nav a{flex:1;text-align:center;padding:8px 5px;font-size:13px}
-  .two{grid-template-columns:1fr 1fr}
-  .kv div{grid-template-columns:75px 1fr auto}
-  .avatar{height:180px}
-}
-@media(prefers-reduced-motion:no-preference){
-  .dot{animation:pulse 2s infinite}
-  @keyframes pulse{50%{opacity:.35}}
-}
+@media(max-width:950px){.grid{grid-template-columns:1fr 1fr}.avatar{height:200px}}
+@media(max-width:650px){body{padding:12px}.team{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}header{align-items:flex-start}nav{width:100%}nav a{flex:1;text-align:center;padding:8px 5px;font-size:13px}.two{grid-template-columns:1fr 1fr}.kv div{grid-template-columns:75px 1fr auto}.avatar{height:180px}}
+@media(prefers-reduced-motion:no-preference){.dot{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.35}}}
 </style>
 </head>
-
 <body>
 <div class="wrap">
-
 <header>
-  <div class="brand">
-    <div class="logo">♫</div>
-    <div>
-      <h1>Humble AI <span>Music Studio</span></h1>
-      <div class="sub">CREATE • PRODUCE • INSPIRE</div>
-    </div>
-  </div>
-
-  <nav id="nav">
-    <a href="#home" data-page="home">Home</a>
-    <a href="#studio" data-page="studio">Studio</a>
-    <a href="#library" data-page="library">Library</a>
-    <a href="#settings" data-page="settings">Settings</a>
-  </nav>
-
+  <div class="brand"><div class="logo">♫</div><div><h1>Humble AI <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
+  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Studio</a><a href="#library" data-page="library">Library</a><a href="#settings" data-page="settings">Settings</a></nav>
   <div class="status"><span class="dot"></span>Office open</div>
 </header>
-
 <main>
-
 <section id="team" class="team">
-  <article class="panel employee">
-    <div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div>
-    <h3>Alex</h3>
-    <div class="role">Music Director</div>
-    <div class="work" id="alex-status">Waiting for a song idea</div>
-  </article>
-
-  <article class="panel employee">
-    <div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div>
-    <h3>Mia</h3>
-    <div class="role">Songwriter</div>
-    <div class="work" id="mia-status">Waiting for a project</div>
-  </article>
-
-  <article class="panel employee">
-    <div class="avatar"><img src="img/leo.webp" alt="Leo - Composer" loading="eager"></div>
-    <h3>Leo</h3>
-    <div class="role">Composer</div>
-    <div class="work" id="leo-status">Waiting for a project</div>
-  </article>
-
-  <article class="panel employee">
-    <div class="avatar"><img src="img/sofia.webp" alt="Sofia - Music Producer" loading="eager"></div>
-    <h3>Sofia</h3>
-    <div class="role">Music Producer</div>
-    <div class="work" id="sofia-status">Waiting for a project</div>
-  </article>
+  <article class="panel employee"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
+  <article class="panel employee"><div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div><h3>Mia</h3><div class="role">Songwriter</div><div class="work" id="mia-status">Waiting for a project</div></article>
+  <article class="panel employee"><div class="avatar"><img src="img/leo.webp" alt="Leo - Composer" loading="eager"></div><h3>Leo</h3><div class="role">Composer</div><div class="work" id="leo-status">Waiting for a project</div></article>
+  <article class="panel employee"><div class="avatar"><img src="img/sofia.webp" alt="Sofia - Music Producer" loading="eager"></div><h3>Sofia</h3><div class="role">Music Producer</div><div class="work" id="sofia-status">Waiting for a project</div></article>
 </section>
-
 <div class="grid">
-
 <div class="col">
-
 <section class="panel page" data-pages="home studio" id="create">
-  <h2>♫ Create a New Song</h2>
-
-  <form id="song-form">
-    <label>Song title
-      <input id="title" maxlength="60" required placeholder="Enter your song title">
-    </label>
-
-    <label>Song idea / description
-      <textarea id="idea" maxlength="1000" placeholder="Describe the song you want to create..."></textarea>
-    </label>
-
-    <div class="two">
-      <label>Genre
-        <select id="genre">
-          <option>K-pop</option>
-          <option>Pop</option>
-          <option>Rock</option>
-          <option>R&B</option>
-          <option>EDM</option>
-          <option>Hip-hop</option>
-          <option>Ballad</option>
-          <option>Cinematic</option>
-          <option>Other</option>
-        </select>
-      </label>
-
-      <label>Vocals
-        <select id="vocal">
-          <option>Male</option>
-          <option>Female</option>
-          <option>Male and Female duet</option>
-          <option>Instrumental</option>
-        </select>
-      </label>
-
-      <label>BPM
-        <input id="bpm" type="number" min="50" max="220" value="120">
-      </label>
-
-      <label>Duration
-        <select id="duration">
-          <option value="Standard">Standard</option>
-          <option value="Short">Short</option>
-        </select>
-      </label>
-    </div>
-
-    <label>Mood
-      <select id="mood">
-        <option>Happy</option>
-        <option>Emotional</option>
-        <option>Powerful</option>
-        <option>Calm</option>
-        <option>Inspirational</option>
-        <option>Dramatic</option>
-      </select>
-    </label>
-
-    <div class="lyrics-box">
-      <h3>♫ Lyrics Creation — Mia</h3>
-      <p class="muted">Choose how you want your song lyrics prepared.</p>
-
-      <label class="choice">
-        <input type="radio" name="lyrics-mode" value="manual">
-        <span>
-          <strong>1. Write My Own Lyrics</strong>
-          <small>Enter your own lyrics. Mia will preserve your words.</small>
-        </span>
-      </label>
-
-      <label class="choice">
-        <input type="radio" name="lyrics-mode" value="generate" checked>
-        <span>
-          <strong>2. Generate Lyrics for Me</strong>
-          <small>Mia will write original lyrics based on your song idea and settings.</small>
-        </span>
-      </label>
-
-      <label class="choice">
-        <input type="radio" name="lyrics-mode" value="improve">
-        <span>
-          <strong>3. Help Me Improve My Lyrics</strong>
-          <small>Mia will improve your existing lyrics while keeping your original idea.</small>
-        </span>
-      </label>
-
-      <label style="margin-top:14px">Lyrics language
-        <select id="lyrics-language">
-          <option>English</option>
-          <option>Filipino</option>
-          <option>English + Filipino</option>
-        </select>
-      </label>
-
-      <label id="lyrics-input-label" style="margin-top:12px" hidden>
-        <span id="lyrics-input-title">Your existing lyrics</span>
-        <textarea id="lyrics" maxlength="12000"
-          placeholder="Paste or write your lyrics here..."></textarea>
-      </label>
-
-      <p class="muted" id="lyrics-help" style="font-size:12px">
-        Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.
-      </p>
-    </div>
-
-    <div class="error" id="error" role="alert"></div>
-    <button class="primary" type="submit">Prepare Song Project</button>
-  </form>
-
-  <div class="result" id="result" hidden></div>
+<h2>♫ Create a New Song</h2>
+<form id="song-form">
+<label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
+<label>Song idea / description<textarea id="idea" maxlength="1000" placeholder="Describe the song you want to create..."></textarea></label>
+<div class="two">
+<label>Genre<select id="genre"><option>K-pop</option><option>Pop</option><option>Rock</option><option>R&amp;B</option><option>EDM</option><option>Hip-hop</option><option>Ballad</option><option>Cinematic</option><option>Other</option></select></label>
+<label>Vocals<select id="vocal"><option>Male</option><option>Female</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
+<label>BPM<input id="bpm" type="number" min="50" max="220" value="120"></label>
+<label>Duration<select id="duration"><option value="Standard">Standard</option><option value="Short">Short</option></select></label>
+</div>
+<label>Mood<select id="mood"><option>Happy</option><option>Emotional</option><option>Powerful</option><option>Calm</option><option>Inspirational</option><option>Dramatic</option></select></label>
+<div class="lyrics-box">
+<h3>♫ Lyrics Creation — Mia</h3><p class="muted">Choose how you want your song lyrics prepared.</p>
+<label class="choice"><input type="radio" name="lyrics-mode" value="manual"><span><strong>1. Write My Own Lyrics</strong><small>Enter your own lyrics. Mia will preserve your words.</small></span></label>
+<label class="choice"><input type="radio" name="lyrics-mode" value="generate" checked><span><strong>2. Generate Lyrics for Me</strong><small>Mia will write original lyrics based on your song idea and settings.</small></span></label>
+<label class="choice"><input type="radio" name="lyrics-mode" value="improve"><span><strong>3. Help Me Improve My Lyrics</strong><small>Mia will improve your existing lyrics while keeping your original idea.</small></span></label>
+<label style="margin-top:14px">Lyrics language<select id="lyrics-language"><option>English</option><option>Filipino</option><option>English + Filipino</option></select></label>
+<label id="lyrics-input-label" style="margin-top:12px" hidden><span id="lyrics-input-title">Your existing lyrics</span><textarea id="lyrics" maxlength="12000" placeholder="Paste or write your lyrics here..."></textarea></label>
+<p class="muted" id="lyrics-help" style="font-size:12px">Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.</p>
+</div>
+<div class="error" id="error" role="alert"></div><button class="primary" type="submit">Prepare Song Project</button>
+</form>
+<div class="result" id="result" hidden></div>
 </section>
-
 <section class="panel page" data-pages="settings" id="settings">
-  <h2>⚙ Studio Settings</h2>
-
-  <form id="settings-form">
-    <label>GitHub repository
-      <input id="repo" placeholder="username/humble-ai-music-studio">
-    </label>
-
-    <p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p>
-    <button class="btn" type="submit">Save Settings</button>
-  </form>
-
-  <p class="error" id="settings-error"></p>
+<h2>⚙ Studio Settings</h2><form id="settings-form"><label>GitHub repository<input id="repo" placeholder="username/humble-ai-music-studio"></label><p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p><button class="btn" type="submit">Save Settings</button></form><p class="error" id="settings-error"></p>
 </section>
-
 </div>
-
 <div class="col">
-
-<section class="panel page" data-pages="home studio">
-  <h2>Production Pipeline</h2>
-
-  <div class="steps">
-    <div class="step"><b>1</b>Idea</div>
-    <div class="step"><b>2</b>Lyrics</div>
-    <div class="step"><b>3</b>Music</div>
-    <div class="step"><b>4</b>Saved</div>
-  </div>
-
-  <p class="muted" style="margin-top:16px">
-    Your lyrics must be reviewed and approved before music production.
-  </p>
-</section>
-
-<section class="panel page" data-pages="home studio">
-  <h2>Recent Activity</h2>
-  <ul class="activity-list" id="activity">
-    <li class="empty">No activity yet. Create your first song project.</li>
-  </ul>
-</section>
-
-<section class="panel page" data-pages="settings">
-  <h2>System Connections</h2>
-  <p class="muted">AI lyrics generation: Backend not connected yet.</p>
-  <p class="muted">ACE-Step: Not connected to this website yet.</p>
-  <p class="muted">Google Drive: Not connected to this website yet.</p>
-  <p class="muted">GitHub: Repository shortcut only.</p>
-</section>
-
+<section class="panel page" data-pages="home studio"><h2>Production Pipeline</h2><div class="steps"><div class="step"><b>1</b>Idea</div><div class="step"><b>2</b>Lyrics</div><div class="step"><b>3</b>Music</div><div class="step"><b>4</b>Saved</div></div><p class="muted" style="margin-top:16px">Your lyrics must be reviewed and approved before music production.</p></section>
+<section class="panel page" data-pages="home studio"><h2>Recent Activity</h2><ul class="activity-list" id="activity"><li class="empty">No activity yet. Create your first song project.</li></ul></section>
+<section class="panel page" data-pages="settings"><h2>System Connections</h2><p class="muted">AI lyrics generation: Backend not connected yet.</p><p class="muted">ACE-Step: Not connected to this website yet.</p><p class="muted">Google Drive: Not connected to this website yet.</p><p class="muted">GitHub: Repository shortcut only.</p></section>
 </div>
-
 <div class="col">
-
-<section class="panel page" data-pages="home library">
-  <h2>♫ Music Library</h2>
-  <input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects">
-  <ul class="songs" id="songs">
-    <li class="empty">Your projects will appear here.</li>
-  </ul>
-</section>
-
-<section class="panel page" data-pages="home library">
-  <h2>Storage Information</h2>
-  <p id="project-count">0 projects saved in this browser.</p>
-  <p class="muted" style="font-size:12px;margin-top:8px">
-    This is a local project list, not your Google Drive library. Your generated MP3 files remain in Google Drive.
-  </p>
-</section>
-
-<section class="panel page" data-pages="home library" id="lyrics-review">
-  <h2>♫ Lyrics Review — Your Approval</h2>
-  <p class="muted">Select a song from your library to review and edit its lyrics.</p>
-
-  <div id="review-content">
-    <p class="empty">No song selected. Click Review on a project in your Music Library.</p>
-  </div>
-</section>
-
+<section class="panel page" data-pages="home library"><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
+<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This is a local project list, not your Google Drive library. Your generated MP3 files remain in Google Drive.</p></section>
+<section class="panel page" data-pages="home library" id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
+<section class="panel" id="composition-panel" hidden><h2>♫ Leo — Composition Preparation</h2><p class="muted">Leo prepares your approved lyrics and music settings for ACE-Step.</p><div id="composition-content"><p class="empty">Select an approved song to begin.</p></div></section>
 </div>
 </div>
 </main>
-
 <footer>Humble AI Music Studio • Independent music production system</footer>
 </div>
 
 <script>
 (function(){
 "use strict";
-
 const KEY="humble-music-studio-v2";
 const $=id=>document.getElementById(id);
-
-let state={
-  projects:[],
-  activity:[],
-  repo:"",
-  activeReviewId:null
-};
-
-try{
-  const saved=JSON.parse(localStorage.getItem(KEY));
-
-  if(saved&&Array.isArray(saved.projects)){
-    state={...state,...saved};
-  }
-}catch(e){
-  console.error("Could not load saved projects:",e);
-}
-
-function save(){
-  try{
-    localStorage.setItem(KEY,JSON.stringify(state));
-  }catch(e){
-    alert("Browser storage is full. Please export or remove old projects.");
-  }
-}
-
-function escapeHTML(value){
-  return String(value??"").replace(/[&<>"']/g,c=>({
-    "&":"&amp;",
-    "<":"&lt;",
-    ">":"&gt;",
-    '"':"&quot;",
-    "'":"&#39;"
-  })[c]);
-}
-
-function addActivity(message){
-  state.activity.unshift({
-    message,
-    time:new Date().toLocaleString()
-  });
-
-  state.activity=state.activity.slice(0,20);
-}
-
-function lyricsModeName(mode){
-  return {
-    manual:"Write My Own Lyrics",
-    generate:"Generate Lyrics for Me",
-    improve:"Help Me Improve My Lyrics"
-  }[mode]||"Generate Lyrics for Me";
-}
-
-function lyricsStatus(p){
-  return p.lyricsStatus||"Waiting for review";
-}
-
-function render(){
-  renderProjects();
-  renderActivity();
-  renderEmployees();
-  renderReview();
-
-  $("project-count").textContent=
-    state.projects.length+" projects saved in this browser.";
-}
-
+let state={projects:[],activity:[],repo:"",activeReviewId:null};
+try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Browser storage is full. Please export or remove old projects.");}}
+function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function addActivity(message){state.activity.unshift({message,time:new Date().toLocaleString()});state.activity=state.activity.slice(0,20);}
+function lyricsModeName(mode){return{manual:"Write My Own Lyrics",generate:"Generate Lyrics for Me",improve:"Help Me Improve My Lyrics"}[mode]||"Generate Lyrics for Me";}
+function lyricsStatus(p){return p.lyricsStatus||"Waiting for review";}
+function render(){renderProjects();renderActivity();renderEmployees();renderReview();renderComposition();$("project-count").textContent=state.projects.length+" projects saved in this browser.";}
 function renderProjects(){
-  const query=$("search").value.toLowerCase().trim();
-
-  const list=state.projects.filter(p=>
-    (
-      (p.title||"")+" "+
-      (p.genre||"")+" "+
-      (p.mood||"")+" "+
-      (p.lyrics||"")+" "+
-      lyricsModeName(p.lyricsMode)
-    ).toLowerCase().includes(query)
-  );
-
-  if(!list.length){
-    $("songs").innerHTML=
-      '<li class="empty">No projects found. Prepare a song to begin.</li>';
-    return;
-  }
-
-  $("songs").innerHTML=list.map(p=>`
-    <li class="song">
-      <div>
-        <div class="song-title">${escapeHTML(p.title)}</div>
-
-        <div class="song-info">
-          ${escapeHTML(p.genre)} •
-          ${escapeHTML(p.vocal)} •
-          ${escapeHTML(p.duration)}
-          <br>
-          ${escapeHTML(lyricsModeName(p.lyricsMode))} •
-          ${escapeHTML(lyricsStatus(p))}
-        </div>
-      </div>
-
-      <div class="song-actions">
-        <button class="btn" data-review="${escapeHTML(p.id)}">Review</button>
-        <button class="btn" data-copy="${escapeHTML(p.id)}">Copy</button>
-        <button class="btn" data-delete="${escapeHTML(p.id)}">Delete</button>
-      </div>
-    </li>
-  `).join("");
+ const query=$("search").value.toLowerCase().trim();
+ const list=state.projects.filter(p=>((p.title||"")+" "+(p.genre||"")+" "+(p.mood||"")+" "+(p.lyrics||"")+" "+lyricsModeName(p.lyricsMode)).toLowerCase().includes(query));
+ if(!list.length){$("songs").innerHTML='<li class="empty">No projects found. Prepare a song to begin.</li>';return;}
+ $("songs").innerHTML=list.map(p=>`<li class="song"><div><div class="song-title">${escapeHTML(p.title)}</div><div class="song-info">${escapeHTML(p.genre)} • ${escapeHTML(p.vocal)} • ${escapeHTML(p.duration)}<br>${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(lyricsStatus(p))}</div></div><div class="song-actions"><button class="btn" data-review="${escapeHTML(p.id)}">Review</button><button class="btn" data-copy="${escapeHTML(p.id)}">Copy</button><button class="btn" data-delete="${escapeHTML(p.id)}">Delete</button></div></li>`).join("");
 }
-
-function renderActivity(){
-  if(!state.activity.length){
-    $("activity").innerHTML=
-      '<li class="empty">No activity yet.</li>';
-    return;
-  }
-
-  $("activity").innerHTML=state.activity.map(a=>`
-    <li>
-      <span>${escapeHTML(a.message)}</span>
-      <span class="muted" style="font-size:11px">
-        ${escapeHTML(a.time)}
-      </span>
-    </li>
-  `).join("");
-}
-
+function renderActivity(){if(!state.activity.length){$("activity").innerHTML='<li class="empty">No activity yet.</li>';return;}$("activity").innerHTML=state.activity.map(a=>`<li><span>${escapeHTML(a.message)}</span><span class="muted" style="font-size:11px">${escapeHTML(a.time)}</span></li>`).join("");}
 function renderEmployees(){
-  const p=state.projects[0];
-
-  $("alex-status").textContent=p
-    ?"Planning: "+p.title
-    :"Waiting for a song idea";
-
-  $("mia-status").textContent=p
-    ?lyricsModeName(p.lyricsMode)+" — "+lyricsStatus(p)
-    :"Waiting for a project";
-
-  $("leo-status").textContent=!p
-    ?"Waiting for a project"
-    :p.lyricsApproved===true
-      ?"Lyrics approved — ready for composition"
-      :"Waiting for approved lyrics";
-
-  $("sofia-status").textContent=p
-    ?"Waiting for production connection"
-    :"Waiting for a project";
+ const p=state.projects[0];
+ $("alex-status").textContent=p?"Planning: "+p.title:"Waiting for a song idea";
+ $("mia-status").textContent=p?lyricsModeName(p.lyricsMode)+" — "+lyricsStatus(p):"Waiting for a project";
+ $("leo-status").textContent=!p?"Waiting for a project":p.compositionPackage?"Composition package prepared":p.lyricsApproved===true?"Lyrics approved — ready for composition":"Waiting for approved lyrics";
+ $("sofia-status").textContent=p?"Waiting for production connection":"Waiting for a project";
 }
-
 function renderReview(){
-  const box=$("review-content");
-
-  const p=state.projects.find(
-    x=>x.id===state.activeReviewId
-  );
-
-  if(!p){
-    box.innerHTML=
-      '<p class="empty">No song selected. Click Review on a project in your Music Library.</p>';
-    return;
-  }
-
-  const approved=p.lyricsApproved===true;
-
-  box.innerHTML=`
-    <h3>${escapeHTML(p.title)}</h3>
-
-    <div class="review-status">
-      Status: <strong>${escapeHTML(lyricsStatus(p))}</strong>
-    </div>
-
-    <p class="muted">
-      ${escapeHTML(lyricsModeName(p.lyricsMode))} •
-      ${escapeHTML(p.lyricsLanguage||"English")}
-    </p>
-
-    <label>
-      Edit or enter your lyrics
-      <textarea id="review-lyrics" maxlength="12000"
-        placeholder="Enter or paste your lyrics here...">${escapeHTML(p.lyrics||"")}</textarea>
-    </label>
-
-    <div class="review-actions">
-      <button class="btn" id="save-lyrics">Save Changes</button>
-
-      <button class="approve-btn" id="approve-lyrics">
-        ${approved?"Reapprove Lyrics":"Approve Lyrics"}
-      </button>
-
-      <button class="btn reject-btn" id="reject-lyrics">
-        Request Changes
-      </button>
-    </div>
-
-    <p class="review-note">
-      ${approved
-        ?"Your lyrics are approved. Leo is cleared for composition in the website workflow."
-        :"Leo is waiting. Your lyrics must be approved before composition."}
-    </p>
-  `;
-
-  $("save-lyrics").addEventListener("click",()=>{
-    const newLyrics=$("review-lyrics").value.trim();
-
-    if(!newLyrics){
-      alert("Please enter lyrics before saving.");
-      return;
-    }
-
-    p.lyrics=newLyrics;
-    p.lyricsApproved=false;
-    p.lyricsStatus="Saved — awaiting approval";
-    p.lyricsUpdatedAt=new Date().toISOString();
-
-    addActivity("Lyrics saved; approval required: "+p.title);
-
-    save();
-    render();
-
-    alert("Lyrics saved. Please approve them when you're ready.");
-  });
-
-  $("approve-lyrics").addEventListener("click",()=>{
-    const newLyrics=$("review-lyrics").value.trim();
-
-    if(!newLyrics){
-      alert("Please enter lyrics before approving.");
-      return;
-    }
-
-    p.lyrics=newLyrics;
-    p.lyricsApproved=true;
-    p.lyricsStatus="Approved";
-    p.lyricsApprovedAt=new Date().toISOString();
-
-    addActivity("Lyrics approved: "+p.title);
-
-    save();
-    render();
-
-    alert("Lyrics approved! Leo is cleared for composition in the website workflow.");
-  });
-
-  $("reject-lyrics").addEventListener("click",()=>{
-    const newLyrics=$("review-lyrics").value.trim();
-
-    p.lyrics=newLyrics;
-    p.lyricsApproved=false;
-    p.lyricsStatus="Changes requested";
-    p.lyricsUpdatedAt=new Date().toISOString();
-
-    addActivity("Changes requested for lyrics: "+p.title);
-
-    save();
-    render();
-
-    alert("Changes requested. Edit the lyrics and approve them when ready.");
-  });
+ const box=$("review-content");const p=state.projects.find(x=>x.id===state.activeReviewId);
+ if(!p){box.innerHTML='<p class="empty">No song selected. Click Review on a project in your Music Library.</p>';return;}
+ const approved=p.lyricsApproved===true;
+ box.innerHTML=`<h3>${escapeHTML(p.title)}</h3><div class="review-status">Status: <strong>${escapeHTML(lyricsStatus(p))}</strong></div><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(p.lyricsLanguage||"English")}</p><label>Edit or enter your lyrics<textarea id="review-lyrics" maxlength="12000" placeholder="Enter or paste your lyrics here...">${escapeHTML(p.lyrics||"")}</textarea></label><div class="review-actions"><button class="btn" id="save-lyrics">Save Changes</button><button class="approve-btn" id="approve-lyrics">${approved?"Reapprove Lyrics":"Approve Lyrics"}</button><button class="btn reject-btn" id="reject-lyrics">Request Changes</button></div><p class="review-note">${approved?"Your lyrics are approved. Leo is cleared for composition in the website workflow.":"Leo is waiting. Your lyrics must be approved before composition."}</p>`;
+ $("save-lyrics").addEventListener("click",()=>{const newLyrics=$("review-lyrics").value.trim();if(!newLyrics){alert("Please enter lyrics before saving.");return;}p.lyrics=newLyrics;p.lyricsApproved=false;p.lyricsStatus="Saved — awaiting approval";p.lyricsUpdatedAt=new Date().toISOString();p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics saved; approval required: "+p.title);save();render();alert("Lyrics saved. Please approve them when you're ready.");});
+ $("approve-lyrics").addEventListener("click",()=>{const newLyrics=$("review-lyrics").value.trim();if(!newLyrics){alert("Please enter lyrics before approving.");return;}p.lyrics=newLyrics;p.lyricsApproved=true;p.lyricsStatus="Approved";p.lyricsApprovedAt=new Date().toISOString();p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics approved: "+p.title);save();render();alert("Lyrics approved! Leo is cleared for composition in the website workflow.");});
+ $("reject-lyrics").addEventListener("click",()=>{const newLyrics=$("review-lyrics").value.trim();p.lyrics=newLyrics;p.lyricsApproved=false;p.lyricsStatus="Changes requested";p.lyricsUpdatedAt=new Date().toISOString();p.compositionPackage=null;p.compositionStatus="";addActivity("Changes requested for lyrics: "+p.title);save();render();alert("Changes requested. Edit the lyrics and approve them when ready.");});
 }
-
-function projectText(p){
-  return [
-    "project_id: "+p.id,
-    "song_title: "+p.title,
-    "idea: "+p.idea,
-    "genre: "+p.genre,
-    "vocal: "+p.vocal,
-    "duration: "+p.duration,
-    "bpm: "+p.bpm,
-    "mood: "+p.mood,
-    "lyrics_mode: "+lyricsModeName(p.lyricsMode),
-    "lyrics_language: "+p.lyricsLanguage,
-    "lyrics_status: "+lyricsStatus(p),
-    "lyrics_approved: "+(p.lyricsApproved===true),
-    "lyrics_request: "+p.lyricsRequest,
-    "lyrics:\n"+(p.lyrics||"")
-  ].join("\n");
+function makeCompositionPackage(p){
+ const vocalInstructions={"Male":"Male lead vocals","Female":"Female lead vocals","Male and Female duet":"Male and female duet vocals","Instrumental":"Instrumental only, no vocals"};
+ const durationInstructions={"Standard":"Create a standard-length song","Short":"Create a short song"};
+ const prompt=["Create an original professional-quality song.","Genre: "+p.genre,"Mood: "+p.mood,"Tempo: "+p.bpm+" BPM","Vocal arrangement: "+(vocalInstructions[p.vocal]||p.vocal),"Duration: "+(durationInstructions[p.duration]||p.duration),"Language: "+(p.lyricsLanguage||"English"),"Song title: "+p.title,"Song concept: "+(p.idea||"Follow the lyrics and musical style."),"Use the supplied lyrics exactly.","Create a polished arrangement with appropriate instrumentation, dynamics, transitions and professional production quality."].join("\n");
+ return ["HUMBLE AI MUSIC STUDIO","LEO — COMPOSITION PACKAGE","================================","Project ID: "+p.id,"Song title: "+p.title,"Genre: "+p.genre,"Mood: "+p.mood,"BPM: "+p.bpm,"Vocals: "+p.vocal,"Duration: "+p.duration,"Lyrics language: "+(p.lyricsLanguage||"English"),"","MUSIC GENERATION PROMPT","--------------------------------",prompt,"","APPROVED LYRICS","--------------------------------",p.lyrics||"","","PRODUCTION INSTRUCTIONS","--------------------------------","Use ACE-Step text-to-music generation.","Use the supplied lyrics for vocal songs.","Respect the selected vocal arrangement and language.","Do not change the approved lyrics.","","Lyrics approval: VERIFIED","Prepared by: Leo — Composer"].join("\n");
 }
-
-async function copyText(text){
-  try{
-    await navigator.clipboard.writeText(text);
-    alert("Copied to clipboard!");
-  }catch(e){
-    const box=document.createElement("textarea");
-    box.value=text;
-    document.body.appendChild(box);
-    box.select();
-    document.execCommand("copy");
-    box.remove();
-    alert("Copied!");
-  }
+function renderComposition(){
+ const box=$("composition-content"),panel=$("composition-panel");
+ const p=state.projects.find(x=>x.id===state.activeReviewId);
+ if(!p||p.lyricsApproved!==true){panel.hidden=true;box.innerHTML="";return;}
+ panel.hidden=false;
+ const packageText=p.compositionPackage||"";
+ box.innerHTML=`<h3>${escapeHTML(p.title)}</h3><div class="approval">Lyrics approved. Leo is cleared to prepare the composition package.</div><p class="muted" style="margin-top:12px">${p.compositionPackage?"Composition package prepared.":"Composition package not prepared yet."}</p><div class="row" style="margin-top:12px"><button class="approve-btn" id="prepare-composition">${p.compositionPackage?"Rebuild Composition Package":"Prepare Composition Package"}</button>${p.compositionPackage?'<button class="btn" id="copy-composition">Copy Complete Package</button>':""}</div>${p.compositionPackage?`<div class="composition-package"><h3>Leo's Composition Package</h3><pre>${escapeHTML(packageText)}</pre></div>`:""}<p class="review-note">This prepares the ACE-Step instructions only. Actual music generation is not connected yet.</p>`;
+ $("prepare-composition").addEventListener("click",()=>{if(p.lyricsApproved!==true){alert("Lyrics approval is required before Leo can proceed.");return;}p.compositionPackage=makeCompositionPackage(p);p.compositionStatus="Composition package prepared";p.compositionPreparedAt=new Date().toISOString();addActivity("Leo prepared composition package: "+p.title);save();render();alert("Leo has prepared the composition package!");});
+ const copyButton=$("copy-composition");if(copyButton){copyButton.addEventListener("click",()=>copyText(p.compositionPackage));}
 }
-
-function updateLyricsFields(){
-  const selected=document.querySelector(
-    'input[name="lyrics-mode"]:checked'
-  );
-
-  const mode=selected?selected.value:"generate";
-  const showInput=mode==="manual"||mode==="improve";
-
-  $("lyrics-input-label").hidden=!showInput;
-
-  $("lyrics-input-title").textContent=
-    mode==="improve"
-      ?"Existing lyrics to improve"
-      :"Your lyrics";
-
-  $("lyrics-help").textContent={
-    manual:"Your lyrics will be preserved exactly as entered. You can review and approve them before production.",
-    generate:"Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.",
-    improve:"Mia will be asked to improve your lyrics while preserving the original story and meaning."
-  }[mode];
-}
-
-document.querySelectorAll('input[name="lyrics-mode"]').forEach(radio=>{
-  radio.addEventListener("change",updateLyricsFields);
-});
-
+function projectText(p){return["project_id: "+p.id,"song_title: "+p.title,"idea: "+p.idea,"genre: "+p.genre,"vocal: "+p.vocal,"duration: "+p.duration,"bpm: "+p.bpm,"mood: "+p.mood,"lyrics_mode: "+lyricsModeName(p.lyricsMode),"lyrics_language: "+p.lyricsLanguage,"lyrics_status: "+lyricsStatus(p),"lyrics_approved: "+(p.lyricsApproved===true),"lyrics_request: "+p.lyricsRequest,"lyrics:\n"+(p.lyrics||""),"composition_status: "+(p.compositionStatus||"Not prepared"),"composition_package:\n"+(p.compositionPackage||"Not prepared")].join("\n");}
+async function copyText(text){try{await navigator.clipboard.writeText(text);alert("Copied to clipboard!");}catch(e){const box=document.createElement("textarea");box.value=text;document.body.appendChild(box);box.select();document.execCommand("copy");box.remove();alert("Copied!");}}
+function updateLyricsFields(){const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"generate";const showInput=mode==="manual"||mode==="improve";$("lyrics-input-label").hidden=!showInput;$("lyrics-input-title").textContent=mode==="improve"?"Existing lyrics to improve":"Your lyrics";$("lyrics-help").textContent={manual:"Your lyrics will be preserved exactly as entered. You can review and approve them before production.",generate:"Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.",improve:"Mia will be asked to improve your lyrics while preserving the original story and meaning."}[mode];}
+document.querySelectorAll('input[name="lyrics-mode"]').forEach(radio=>radio.addEventListener("change",updateLyricsFields));
 $("song-form").addEventListener("submit",function(e){
-  e.preventDefault();
-
-  const title=$("title").value.trim();
-  const bpm=Number($("bpm").value);
-
-  const selected=document.querySelector(
-    'input[name="lyrics-mode"]:checked'
-  );
-
-  const lyricsMode=selected?selected.value:"generate";
-  const lyrics=$("lyrics").value.trim();
-
-  if(!title){
-    $("error").textContent="Please enter a song title.";
-    return;
-  }
-
-  if(!Number.isInteger(bpm)||bpm<50||bpm>220){
-    $("error").textContent="BPM must be between 50 and 220.";
-    return;
-  }
-
-  if((lyricsMode==="manual"||lyricsMode==="improve")&&!lyrics){
-    $("error").textContent="Please enter your lyrics first.";
-    $("lyrics").focus();
-    return;
-  }
-
-  $("error").textContent="";
-
-  const id="song-"+Date.now();
-
-  const p={
-    id,
-    title,
-    idea:$("idea").value.trim(),
-    genre:$("genre").value,
-    vocal:$("vocal").value,
-    duration:$("duration").value,
-    bpm,
-    mood:$("mood").value,
-    lyricsMode,
-    lyricsLanguage:$("lyrics-language").value,
-    lyrics,
-    lyricsApproved:false,
-    lyricsStatus:lyricsMode==="manual"
-      ?"Awaiting your final review"
-      :lyricsMode==="improve"
-        ?"Waiting for Mia"
-        :"Waiting for Mia",
-
-    lyricsRequest:lyricsMode==="generate"
-      ?"Write original lyrics using the song idea, genre, mood, and language."
-      :lyricsMode==="improve"
-        ?"Improve the supplied lyrics while preserving the original meaning, story, and emotion."
-        :"Use the supplied lyrics without changing the words.",
-
-    created:new Date().toISOString()
-  };
-
-  state.projects.unshift(p);
-  state.activeReviewId=p.id;
-
-  addActivity("Song project prepared: "+title);
-  addActivity("Lyrics option selected: "+lyricsModeName(lyricsMode));
-
-  save();
-  render();
-  showResult(p);
-
-  $("song-form").reset();
-  $("bpm").value=120;
-  updateLyricsFields();
+ e.preventDefault();const title=$("title").value.trim(),bpm=Number($("bpm").value);const selected=document.querySelector('input[name="lyrics-mode"]:checked');const lyricsMode=selected?selected.value:"generate";const lyrics=$("lyrics").value.trim();
+ if(!title){$("error").textContent="Please enter a song title.";return;}if(!Number.isInteger(bpm)||bpm<50||bpm>220){$("error").textContent="BPM must be between 50 and 220.";return;}if((lyricsMode==="manual"||lyricsMode==="improve")&&!lyrics){$("error").textContent="Please enter your lyrics first.";$("lyrics").focus();return;}
+ $("error").textContent="";const id="song-"+Date.now();
+ const p={id,title,idea:$("idea").value.trim(),genre:$("genre").value,vocal:$("vocal").value,duration:$("duration").value,bpm,mood:$("mood").value,lyricsMode,lyricsLanguage:$("lyrics-language").value,lyrics,lyricsApproved:false,lyricsStatus:lyricsMode==="manual"?"Awaiting your final review":"Waiting for Mia",lyricsRequest:lyricsMode==="generate"?"Write original lyrics using the song idea, genre, mood, and language.":lyricsMode==="improve"?"Improve the supplied lyrics while preserving the original meaning, story, and emotion.":"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
+ state.projects.unshift(p);state.activeReviewId=p.id;addActivity("Song project prepared: "+title);addActivity("Lyrics option selected: "+lyricsModeName(lyricsMode));save();render();showResult(p);$("song-form").reset();$("bpm").value=120;updateLyricsFields();
 });
-
 function showResult(p){
-  const box=$("result");
-  box.hidden=false;
-
-  const fields=[
-    ["project_id",p.id],
-    ["song_title",p.title],
-    ["idea",p.idea],
-    ["genre",p.genre],
-    ["vocal",p.vocal],
-    ["duration",p.duration],
-    ["bpm",p.bpm],
-    ["mood",p.mood],
-    ["lyrics_mode",lyricsModeName(p.lyricsMode)],
-    ["lyrics_language",p.lyricsLanguage],
-    ["lyrics_status",lyricsStatus(p)],
-    ["lyrics",p.lyrics||"(Waiting for Mia or your lyrics)"]
-  ];
-
-  box.innerHTML=`
-    <h3>Project prepared: ${escapeHTML(p.title)}</h3>
-
-    <p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))}</p>
-
-    <div class="approval">
-      ${p.lyricsMode==="generate"||p.lyricsMode==="improve"
-        ?"Mia's AI connection is not active yet. Your lyrics request has been saved."
-        :"Your lyrics have been saved. Review and approve them before production."}
-    </div>
-
-    <dl class="kv" style="margin-top:12px">
-      ${fields.map((f,i)=>`
-        <div>
-          <dt>${escapeHTML(f[0])}</dt>
-          <dd>${escapeHTML(f[1]||"(empty)")}</dd>
-          <button class="btn" data-result-copy="${i}">Copy</button>
-        </div>
-      `).join("")}
-    </dl>
-
-    <div class="row" style="margin-top:12px">
-      <button class="btn" id="copy-all">Copy Complete Song Package</button>
-      <button class="btn" id="open-review">Open Lyrics Review</button>
-
-      ${state.repo?`
-        <a class="btn" target="_blank" rel="noopener"
-          href="https://github.com/${encodeURIComponent(state.repo.split("/")[0])}/${encodeURIComponent(state.repo.split("/")[1])}/actions">
-          Open GitHub Actions
-        </a>`:""}
-    </div>
-  `;
-
-  box.querySelectorAll("[data-result-copy]").forEach(button=>{
-    button.addEventListener("click",()=>{
-      const i=Number(button.dataset.resultCopy);
-      copyText(String(fields[i][1]||""));
-    });
-  });
-
-  $("copy-all").addEventListener("click",()=>{
-    copyText(projectText(p));
-  });
-
-  $("open-review").addEventListener("click",()=>{
-    state.activeReviewId=p.id;
-    renderReview();
-
-    $("lyrics-review").scrollIntoView({
-      behavior:"smooth",
-      block:"center"
-    });
-  });
+ const box=$("result");box.hidden=false;
+ const fields=[["project_id",p.id],["song_title",p.title],["idea",p.idea],["genre",p.genre],["vocal",p.vocal],["duration",p.duration],["bpm",p.bpm],["mood",p.mood],["lyrics_mode",lyricsModeName(p.lyricsMode)],["lyrics_language",p.lyricsLanguage],["lyrics_status",lyricsStatus(p)],["lyrics",p.lyrics||"(Waiting for Mia or your lyrics)"]];
+ box.innerHTML=`<h3>Project prepared: ${escapeHTML(p.title)}</h3><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))}</p><div class="approval">${p.lyricsMode==="generate"||p.lyricsMode==="improve"?"Mia's AI connection is not active yet. Your lyrics request has been saved.":"Your lyrics have been saved. Review and approve them before production."}</div><dl class="kv" style="margin-top:12px">${fields.map((f,i)=>`<div><dt>${escapeHTML(f[0])}</dt><dd>${escapeHTML(f[1]||"(empty)")}</dd><button class="btn" data-result-copy="${i}">Copy</button></div>`).join("")}</dl><div class="row" style="margin-top:12px"><button class="btn" id="copy-all">Copy Complete Song Package</button><button class="btn" id="open-review">Open Lyrics Review</button>${state.repo?`<a class="btn" target="_blank" rel="noopener" href="https://github.com/${encodeURIComponent(state.repo.split("/")[0])}/${encodeURIComponent(state.repo.split("/")[1])}/actions">Open GitHub Actions</a>`:""}</div>`;
+ box.querySelectorAll("[data-result-copy]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.resultCopy);copyText(String(fields[i][1]||""));}));
+ $("copy-all").addEventListener("click",()=>copyText(projectText(p)));
+ $("open-review").addEventListener("click",()=>{state.activeReviewId=p.id;renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"center"});});
 }
-
 $("songs").addEventListener("click",function(e){
-  const reviewButton=e.target.closest("[data-review]");
-  const copyButton=e.target.closest("[data-copy]");
-  const deleteButton=e.target.closest("[data-delete]");
-
-  if(reviewButton){
-    state.activeReviewId=reviewButton.dataset.review;
-
-    renderReview();
-
-    $("lyrics-review").scrollIntoView({
-      behavior:"smooth",
-      block:"center"
-    });
-  }
-
-  if(copyButton){
-    const p=state.projects.find(
-      x=>x.id===copyButton.dataset.copy
-    );
-
-    if(p)copyText(projectText(p));
-  }
-
-  if(deleteButton){
-    const id=deleteButton.dataset.delete;
-
-    if(!confirm("Delete this project from the browser library?")){
-      return;
-    }
-
-    state.projects=state.projects.filter(p=>p.id!==id);
-
-    if(state.activeReviewId===id){
-      state.activeReviewId=null;
-    }
-
-    addActivity("Project deleted from browser library");
-
-    save();
-    render();
-  }
+ const reviewButton=e.target.closest("[data-review]"),copyButton=e.target.closest("[data-copy]"),deleteButton=e.target.closest("[data-delete]");
+ if(reviewButton){state.activeReviewId=reviewButton.dataset.review;renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"center"});}
+ if(copyButton){const p=state.projects.find(x=>x.id===copyButton.dataset.copy);if(p)copyText(projectText(p));}
+ if(deleteButton){const id=deleteButton.dataset.delete;if(!confirm("Delete this project from the browser library?"))return;state.projects=state.projects.filter(p=>p.id!==id);if(state.activeReviewId===id)state.activeReviewId=null;addActivity("Project deleted from browser library");save();render();}
 });
-
 $("search").addEventListener("input",renderProjects);
-
-$("settings-form").addEventListener("submit",function(e){
-  e.preventDefault();
-
-  const repo=$("repo").value.trim();
-
-  if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){
-    $("settings-error").textContent=
-      "Enter your repository as owner/repository.";
-    return;
-  }
-
-  $("settings-error").textContent="";
-  state.repo=repo;
-
-  save();
-
-  alert("Settings saved!");
-});
-
-function showPage(){
-  const page=location.hash.replace("#","")||"home";
-  const valid=["home","studio","library","settings"];
-  const current=valid.includes(page)?page:"home";
-
-  document.querySelectorAll(".page").forEach(section=>{
-    section.hidden=!section.dataset.pages.split(" ").includes(current);
-  });
-
-  $("team").hidden=current!=="home"&&current!=="studio";
-
-  document.querySelectorAll("#nav a").forEach(a=>{
-    a.classList.toggle("active",a.dataset.page===current);
-  });
-}
-
+$("settings-form").addEventListener("submit",function(e){e.preventDefault();const repo=$("repo").value.trim();if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$("settings-error").textContent="Enter your repository as owner/repository.";return;}$("settings-error").textContent="";state.repo=repo;save();alert("Settings saved!");});
+function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home"&&current!=="studio";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
-
-document.querySelectorAll(".avatar img").forEach(img=>{
-  img.addEventListener("error",()=>{
-    console.error("Employee image failed to load:",img.src);
-  });
-});
-
-$("repo").value=state.repo||"";
-
-updateLyricsFields();
-render();
-showPage();
-
+document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
+$("repo").value=state.repo||"";updateLyricsFields();render();showPage();
 })();
 </script>
 </body>
