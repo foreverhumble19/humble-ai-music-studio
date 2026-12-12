@@ -1,0 +1,13 @@
+{
+  "project_id": "instrumental_test",
+  "song_title": "Instrumental Test",
+  "genre": "EDM",
+  "vocal": "Instrumental",
+  "instrumental": true,
+  "duration": "Standard",
+  "mood": "Energetic and cinematic",
+  "approval_required": "composition",
+  "status": "Awaiting composition approval",
+  "audio_file": null,
+  "created_by": "Humble Music Employees"
+}
