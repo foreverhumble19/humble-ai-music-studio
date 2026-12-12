@@ -19,133 +19,263 @@
   --white:#e9fff5;
   --red:#ff7a7a;
 }
+
 *{box-sizing:border-box}
+
 body{
-  margin:0;padding:20px;
+  margin:0;
+  padding:20px;
   background:radial-gradient(ellipse at top,#103c29 0%,#04100c 55%);
   color:var(--white);
   font:15px/1.5 "Segoe UI",system-ui,sans-serif;
-  min-height:100vh
+  min-height:100vh;
 }
+
 button,input,select,textarea{font:inherit}
 button{cursor:pointer}
 a{color:var(--green)}
+
 .wrap{max-width:1350px;margin:auto}
+
 header{
-  display:flex;justify-content:space-between;
-  align-items:center;flex-wrap:wrap;gap:16px;
-  margin-bottom:24px
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:16px;
+  margin-bottom:24px;
 }
+
 .brand{display:flex;align-items:center;gap:12px}
+
 .logo{
-  width:54px;height:54px;border:2px solid var(--green);
-  border-radius:15px;display:grid;place-items:center;
-  color:var(--green);font-size:27px;
-  box-shadow:0 0 20px #22f08f55
+  width:54px;
+  height:54px;
+  border:2px solid var(--green);
+  border-radius:15px;
+  display:grid;
+  place-items:center;
+  color:var(--green);
+  font-size:27px;
+  box-shadow:0 0 20px #22f08f55;
 }
+
 h1{font-size:clamp(20px,3vw,30px);margin:0;line-height:1.1}
 h1 span{display:block;color:var(--green)}
 .sub{font-size:12px;color:var(--muted)}
+
 nav{display:flex;gap:6px;flex-wrap:wrap}
+
 nav a{
-  padding:9px 14px;border:1px solid var(--line);
-  border-radius:10px;text-decoration:none;color:var(--white)
+  padding:9px 14px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  text-decoration:none;
+  color:var(--white);
 }
+
 nav a.active{background:#22f08f20;color:var(--green)}
+
 .status{color:var(--green);font-weight:700}
+
 .dot{
-  display:inline-block;width:9px;height:9px;
-  border-radius:50%;background:var(--green);
-  box-shadow:0 0 10px var(--green);margin-right:7px
+  display:inline-block;
+  width:9px;
+  height:9px;
+  border-radius:50%;
+  background:var(--green);
+  box-shadow:0 0 10px var(--green);
+  margin-right:7px;
 }
+
 .panel{
-  background:#08241bd9;border:1px solid var(--line);
-  border-radius:17px;padding:18px;min-width:0;
-  box-shadow:0 0 20px #22f08f12
+  background:#08241bd9;
+  border:1px solid var(--line);
+  border-radius:17px;
+  padding:18px;
+  min-width:0;
+  box-shadow:0 0 20px #22f08f12;
 }
+
 h2{font-size:18px;margin:0 0 15px}
 h3{margin:0}
 .muted{color:var(--muted)}
+
 main{display:grid;gap:18px}
+
 .team{
-  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));
-  gap:12px
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:12px;
 }
-.employee{text-align:center}
+
+.employee{text-align:center;overflow:hidden}
+
+/* EMPLOYEE IMAGE DISPLAY */
 .avatar{
-  width:100px;height:100px;margin:0 auto 12px;
-  border-radius:50%;display:grid;place-items:center;
-  background:radial-gradient(circle at 30% 25%,#25a66b,#06170f 75%);
-  border:2px solid var(--green);
-  box-shadow:0 0 22px #22f08f44;
-  font-size:35px;font-weight:800
+  width:100%;
+  height:220px;
+  margin:0 auto 12px;
+  display:flex;
+  align-items:flex-end;
+  justify-content:center;
+  background:transparent;
+  border:0;
+  box-shadow:none;
+  border-radius:0;
+  overflow:hidden;
 }
+
+.avatar img{
+  width:100%;
+  height:100%;
+  object-fit:contain;
+  object-position:center bottom;
+  display:block;
+  transition:transform .3s ease;
+}
+
+.employee:hover .avatar img{
+  transform:scale(1.04);
+}
+
 .employee h3{font-size:17px}
 .role{color:var(--green);font-size:13px;font-weight:700}
+
 .work{
-  margin-top:10px;padding:8px;border-radius:9px;
-  background:var(--field);font-size:12px;color:var(--muted)
+  margin-top:10px;
+  padding:8px;
+  border-radius:9px;
+  background:var(--field);
+  font-size:12px;
+  color:var(--muted);
 }
+
 .grid{
-  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));
-  gap:18px;align-items:start
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:18px;
+  align-items:start;
 }
+
 .col{display:grid;gap:18px;min-width:0}
-label{display:grid;gap:6px;font-size:13px;font-weight:600}
-input,select,textarea{
-  width:100%;padding:11px;border-radius:10px;
-  border:1px solid #174b37;background:var(--field);
-  color:var(--white);min-width:0
+
+label{
+  display:grid;
+  gap:6px;
+  font-size:13px;
+  font-weight:600;
 }
+
+input,select,textarea{
+  width:100%;
+  padding:11px;
+  border-radius:10px;
+  border:1px solid #174b37;
+  background:var(--field);
+  color:var(--white);
+  min-width:0;
+}
+
 textarea{min-height:95px;resize:vertical}
 form{display:grid;gap:13px}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.btn{
-  border:1px solid var(--line);border-radius:10px;
-  padding:9px 13px;background:#22f08f12;
-  color:var(--green);font-weight:700
+
+.two{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
 }
+
+.btn{
+  border:1px solid var(--line);
+  border-radius:10px;
+  padding:9px 13px;
+  background:#22f08f12;
+  color:var(--green);
+  font-weight:700;
+}
+
 .btn:hover{background:#22f08f25}
+
 .primary{
   background:linear-gradient(180deg,#43ffa5,#16d57e);
-  border:0;color:#02140c;padding:13px;
-  border-radius:12px;font-weight:800;font-size:16px
+  border:0;
+  color:#02140c;
+  padding:13px;
+  border-radius:12px;
+  font-weight:800;
+  font-size:16px;
 }
+
 .primary:hover{filter:brightness(1.1)}
 .error{color:var(--red);font-size:13px}
+
 .result{
-  margin-top:15px;padding:14px;border:1px dashed var(--green);
-  border-radius:12px;background:#22f08f0b
+  margin-top:15px;
+  padding:14px;
+  border:1px dashed var(--green);
+  border-radius:12px;
+  background:#22f08f0b;
 }
+
 .result h3{color:var(--green);margin-bottom:8px}
 .kv{display:grid;gap:8px}
+
 .kv div{
-  display:grid;grid-template-columns:100px 1fr auto;
-  gap:8px;align-items:center;font-size:13px
+  display:grid;
+  grid-template-columns:100px 1fr auto;
+  gap:8px;
+  align-items:center;
+  font-size:13px;
 }
+
 .kv dt{color:var(--muted)}
 .kv dd{margin:0;overflow-wrap:anywhere}
-.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+
+.steps{
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+}
+
 .step{text-align:center;font-size:12px;color:var(--muted)}
+
 .step b{
-  display:grid;place-items:center;width:40px;height:40px;
-  margin:0 auto 7px;border:2px solid var(--line);
-  border-radius:50%;color:var(--green)
+  display:grid;
+  place-items:center;
+  width:40px;
+  height:40px;
+  margin:0 auto 7px;
+  border:2px solid var(--line);
+  border-radius:50%;
+  color:var(--green);
 }
+
 .activity-list,.songs{list-style:none;padding:0;margin:0}
+
 .activity-list li,.song{
-  padding:11px 0;border-top:1px solid #174b37;
-  display:flex;justify-content:space-between;gap:10px;
-  align-items:center
+  padding:11px 0;
+  border-top:1px solid #174b37;
+  display:flex;
+  justify-content:space-between;
+  gap:10px;
+  align-items:center;
 }
+
 .song-title{font-weight:700;overflow-wrap:anywhere}
 .song-info{font-size:12px;color:var(--muted)}
 .song-actions{display:flex;gap:6px;flex-wrap:wrap}
 .empty{color:var(--muted);font-size:13px;padding:12px 0}
 .row{display:flex;gap:8px;flex-wrap:wrap}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
+
 [hidden]{display:none!important}
-@media(max-width:950px){.grid{grid-template-columns:1fr 1fr}}
+
+@media(max-width:950px){
+  .grid{grid-template-columns:1fr 1fr}
+  .avatar{height:190px}
+}
+
 @media(max-width:650px){
   body{padding:12px}
   .team{grid-template-columns:1fr 1fr}
@@ -155,7 +285,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
   nav a{flex:1;text-align:center;padding:8px 5px;font-size:13px}
   .two{grid-template-columns:1fr 1fr}
   .kv div{grid-template-columns:75px 1fr auto}
+  .avatar{height:170px}
 }
+
 @media(prefers-reduced-motion:no-preference){
   .dot{animation:pulse 2s infinite}
   @keyframes pulse{50%{opacity:.35}}
@@ -187,43 +319,57 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <main>
 
+<!-- AI EMPLOYEES -->
 <section id="team" class="team">
+
   <article class="panel employee">
-    <div class="avatar">A</div>
+    <div class="avatar">
+      <img src="img/alex.png" alt="Alex - Music Director">
+    </div>
     <h3>Alex</h3>
     <div class="role">Music Director</div>
     <div class="work" id="alex-status">Waiting for a song idea</div>
   </article>
 
   <article class="panel employee">
-    <div class="avatar">M</div>
+    <div class="avatar">
+      <img src="img/mia.png" alt="Mia - Songwriter">
+    </div>
     <h3>Mia</h3>
     <div class="role">Songwriter</div>
     <div class="work" id="mia-status">Waiting for a project</div>
   </article>
 
   <article class="panel employee">
-    <div class="avatar">L</div>
+    <div class="avatar">
+      <img src="img/leo.png" alt="Leo - Composer">
+    </div>
     <h3>Leo</h3>
     <div class="role">Composer</div>
     <div class="work" id="leo-status">Waiting for a project</div>
   </article>
 
   <article class="panel employee">
-    <div class="avatar">S</div>
+    <div class="avatar">
+      <img src="img/sofia.png" alt="Sofia - Music Producer">
+    </div>
     <h3>Sofia</h3>
     <div class="role">Music Producer</div>
     <div class="work" id="sofia-status">Waiting for a project</div>
   </article>
+
 </section>
 
 <div class="grid">
 
+<!-- LEFT COLUMN -->
 <div class="col">
+
 <section class="panel page" data-pages="home studio" id="create">
   <h2>♫ Create a New Song</h2>
 
   <form id="song-form">
+
     <label>Song title
       <input id="title" maxlength="60" required
         placeholder="Enter your song title">
@@ -235,12 +381,17 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     </label>
 
     <div class="two">
+
       <label>Genre
         <select id="genre">
-          <option>K-pop</option><option>Pop</option>
-          <option>Rock</option><option>R&B</option>
-          <option>EDM</option><option>Hip-hop</option>
-          <option>Ballad</option><option>Cinematic</option>
+          <option>K-pop</option>
+          <option>Pop</option>
+          <option>Rock</option>
+          <option>R&B</option>
+          <option>EDM</option>
+          <option>Hip-hop</option>
+          <option>Ballad</option>
+          <option>Cinematic</option>
           <option>Other</option>
         </select>
       </label>
@@ -264,18 +415,26 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
           <option value="Short">Short</option>
         </select>
       </label>
+
     </div>
 
     <label>Mood
       <select id="mood">
-        <option>Happy</option><option>Emotional</option>
-        <option>Powerful</option><option>Calm</option>
-        <option>Inspirational</option><option>Dramatic</option>
+        <option>Happy</option>
+        <option>Emotional</option>
+        <option>Powerful</option>
+        <option>Calm</option>
+        <option>Inspirational</option>
+        <option>Dramatic</option>
       </select>
     </label>
 
     <div class="error" id="error" role="alert"></div>
-    <button class="primary" type="submit">Prepare Song Project</button>
+
+    <button class="primary" type="submit">
+      Prepare Song Project
+    </button>
+
   </form>
 
   <div class="result" id="result" hidden></div>
@@ -283,26 +442,38 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <section class="panel page" data-pages="settings" id="settings">
   <h2>⚙ Studio Settings</h2>
+
   <form id="settings-form">
     <label>GitHub repository
       <input id="repo" placeholder="username/humble-ai-music-studio">
     </label>
-    <p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p>
+
+    <p class="muted">
+      Enter your repository owner/name.
+      This creates a shortcut to its Actions page.
+    </p>
+
     <button class="btn" type="submit">Save Settings</button>
   </form>
+
   <p class="error" id="settings-error"></p>
 </section>
+
 </div>
 
+<!-- MIDDLE COLUMN -->
 <div class="col">
+
 <section class="panel page" data-pages="home studio">
   <h2>Production Pipeline</h2>
+
   <div class="steps">
     <div class="step"><b>1</b>Idea</div>
     <div class="step"><b>2</b>Lyrics</div>
     <div class="step"><b>3</b>Music</div>
     <div class="step"><b>4</b>Saved</div>
   </div>
+
   <p class="muted" style="margin-top:16px">
     Projects created here are prepared for production.
     Actual generation will be connected to ACE-Step later.
@@ -311,6 +482,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <section class="panel page" data-pages="home studio">
   <h2>Recent Activity</h2>
+
   <ul class="activity-list" id="activity">
     <li class="empty">No activity yet. Create your first song project.</li>
   </ul>
@@ -322,13 +494,19 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
   <p class="muted">Google Drive: Not connected to this website yet.</p>
   <p class="muted">GitHub: Repository shortcut only.</p>
 </section>
+
 </div>
 
+<!-- RIGHT COLUMN -->
 <div class="col">
+
 <section class="panel page" data-pages="home library">
   <h2>♫ Music Library</h2>
+
   <input id="search" type="search"
-    placeholder="Search your projects..." aria-label="Search projects">
+    placeholder="Search your projects..."
+    aria-label="Search projects">
+
   <ul class="songs" id="songs">
     <li class="empty">Your projects will appear here.</li>
   </ul>
@@ -336,20 +514,23 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 <section class="panel page" data-pages="home library">
   <h2>Storage Information</h2>
+
   <p id="project-count">0 projects saved in this browser.</p>
+
   <p class="muted" style="font-size:12px;margin-top:8px">
     This is a local project list, not your Google Drive library.
     Your generated MP3 files remain in Google Drive.
   </p>
 </section>
-</div>
-</div>
 
+</div>
+</div>
 </main>
 
 <footer>
   Humble AI Music Studio • Independent music production system
 </footer>
+
 </div>
 
 <script>
@@ -367,6 +548,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
   try {
     const saved = JSON.parse(localStorage.getItem(KEY));
+
     if(saved && Array.isArray(saved.projects)){
       state = {...state,...saved};
     }
@@ -384,7 +566,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
   function escapeHTML(value){
     return String(value).replace(/[&<>"']/g,c=>({
-      "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
     })[c]);
   }
 
@@ -393,6 +579,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
       message,
       time:new Date().toLocaleString()
     });
+
     state.activity=state.activity.slice(0,20);
   }
 
@@ -400,6 +587,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     renderProjects();
     renderActivity();
     renderEmployees();
+
     $("project-count").textContent =
       state.projects.length+" projects saved in this browser.";
   }
@@ -425,6 +613,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
             ${escapeHTML(p.genre)} • ${escapeHTML(p.vocal)} • ${escapeHTML(p.duration)}
           </div>
         </div>
+
         <div class="song-actions">
           <button class="btn" data-copy="${escapeHTML(p.id)}">Copy</button>
           <button class="btn" data-delete="${escapeHTML(p.id)}">Delete</button>
@@ -451,16 +640,20 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     const p=state.projects[0];
 
     $("alex-status").textContent=p
-      ? "Planning: "+p.title : "Waiting for a song idea";
+      ? "Planning: "+p.title
+      : "Waiting for a song idea";
 
     $("mia-status").textContent=p
-      ? "Project ready for songwriting" : "Waiting for a project";
+      ? "Project ready for songwriting"
+      : "Waiting for a project";
 
     $("leo-status").textContent=p
-      ? "Music brief prepared" : "Waiting for a project";
+      ? "Music brief prepared"
+      : "Waiting for a project";
 
     $("sofia-status").textContent=p
-      ? "Waiting for production connection" : "Waiting for a project";
+      ? "Waiting for production connection"
+      : "Waiting for a project";
   }
 
   function projectText(p){
@@ -527,6 +720,7 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
     latestProject=p;
 
     addActivity("Song project prepared: "+title);
+
     save();
     render();
     showResult(p);
@@ -552,7 +746,11 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
     box.innerHTML=`
       <h3>Project prepared: ${escapeHTML(p.title)}</h3>
-      <p class="muted">Your song brief is ready. Music generation is not connected yet.</p>
+
+      <p class="muted">
+        Your song brief is ready. Music generation is not connected yet.
+      </p>
+
       <dl class="kv">
         ${fields.map((f,i)=>`
           <div>
@@ -562,11 +760,16 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
           </div>
         `).join("")}
       </dl>
+
       <div class="row" style="margin-top:12px">
         <button class="btn" id="copy-all">Copy All Details</button>
-        ${state.repo?`<a class="btn" target="_blank" rel="noopener"
-          href="https://github.com/${encodeURIComponent(state.repo.split("/")[0])}/${encodeURIComponent(state.repo.split("/")[1])}/actions">
-          Open GitHub Actions</a>`:""}
+
+        ${state.repo?`
+          <a class="btn" target="_blank" rel="noopener"
+            href="https://github.com/${encodeURIComponent(state.repo.split("/")[0])}/${encodeURIComponent(state.repo.split("/")[1])}/actions">
+            Open GitHub Actions
+          </a>
+        `:""}
       </div>
     `;
 
@@ -591,10 +794,13 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
     if(deleteButton){
       const id=deleteButton.dataset.delete;
+
       if(!confirm("Delete this project from the browser library?"))return;
 
       state.projects=state.projects.filter(p=>p.id!==id);
+
       addActivity("Project deleted from browser library");
+
       save();
       render();
     }
@@ -615,7 +821,9 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
     $("settings-error").textContent="";
     state.repo=repo;
+
     save();
+
     alert("Settings saved!");
   });
 
@@ -644,6 +852,6 @@ footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 
 })();
 </script>
+
 </body>
 </html>
-```
