@@ -1,0 +1,50 @@
+
+name: Generate Approved Song
+
+on:
+  workflow_dispatch:
+    inputs:
+      project_id:
+        description: "Approved song project ID"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ace-step-generation
+  cancel-in-progress: false
+
+jobs:
+  generate-song:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Get repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Generate approved song
+        env:
+          PROJECT_ID: ${{ inputs.project_id }}
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_DRIVE_FOLDER_ID: ${{ secrets.GOOGLE_DRIVE_FOLDER_ID }}
+        run: python scripts/generate_approved_song.py
+
+      - name: Save updated metadata
+        run: |
+          git config user.name "Humble Music Employees"
+          git config user.email "actions@github.com"
+          git add "projects/${{ inputs.project_id }}/metadata.json"
+          git diff --cached --quiet || git commit -m "Save generated song ${{ inputs.project_id }}"
+          git push
