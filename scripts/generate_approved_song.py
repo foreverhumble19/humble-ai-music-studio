@@ -10,6 +10,7 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
+
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_ID = os.environ["PROJECT_ID"]
 
@@ -17,16 +18,24 @@ if not re.fullmatch(r"[A-Za-z0-9_-]+", PROJECT_ID):
     raise ValueError("Invalid project ID.")
 
 PROJECT_DIR = ROOT / "projects" / PROJECT_ID
-
 METADATA_FILE = PROJECT_DIR / "metadata.json"
 PACKAGE_FILE = PROJECT_DIR / "song_package.md"
 
 SPACE_URL = "https://ace-music-ace-step-v1-5.hf.space"
+MODEL = "acestep-v15-xl-turbo"
+
+
+# -----------------------------------------
+# 1. CHECK PROJECT AND APPROVAL
+# -----------------------------------------
 
 if not METADATA_FILE.exists() or not PACKAGE_FILE.exists():
-    raise FileNotFoundError("Project metadata or song package is missing.")
+    raise FileNotFoundError("Project files are missing.")
 
-metadata = json.loads(METADATA_FILE.read_text(encoding="utf-8"))
+metadata = json.loads(
+    METADATA_FILE.read_text(encoding="utf-8")
+)
+
 package = PACKAGE_FILE.read_text(encoding="utf-8")
 
 if metadata.get("project_id") != PROJECT_ID:
@@ -34,12 +43,16 @@ if metadata.get("project_id") != PROJECT_ID:
 
 if metadata.get("status") != "Approved for generation":
     raise RuntimeError(
-        "Generation blocked: project has not been approved. "
+        "Generation blocked. Project approval is required. "
         f"Current status: {metadata.get('status')}"
     )
 
 instrumental = metadata.get("instrumental", False)
 
+
+# -----------------------------------------
+# 2. EXTRACT SONG CONTENT
+# -----------------------------------------
 
 def extract_section(text, start_pattern, end_pattern):
     match = re.search(
@@ -47,14 +60,15 @@ def extract_section(text, start_pattern, end_pattern):
         text,
         re.IGNORECASE | re.DOTALL
     )
+
     if not match:
         raise ValueError(
-            f"Could not find package section: {start_pattern}"
+            f"Missing song package section: {start_pattern}"
         )
+
     return match.group(1).strip()
 
 
-# Extract lyrics
 lyrics_section = extract_section(
     package,
     r"##\s*2\.\s*SONG CONTENT.*?\n",
@@ -73,7 +87,10 @@ else:
     lyrics = lyrics_section.strip()
 
 
-# Extract ACE-Step prompt
+# -----------------------------------------
+# 3. EXTRACT ACE-STEP PROMPT
+# -----------------------------------------
+
 prompt_section = extract_section(
     package,
     r"##\s*5\.\s*ACE-STEP MUSIC GENERATION PROMPT\s*\n",
@@ -91,8 +108,17 @@ for line in prompt_section.splitlines():
 
 caption = "\n".join(caption_lines)
 
+if not caption:
+    raise ValueError("ACE-Step prompt is empty.")
 
-# Extract BPM
+if not instrumental and not lyrics:
+    raise ValueError("Vocal project has no lyrics.")
+
+
+# -----------------------------------------
+# 4. EXTRACT BPM
+# -----------------------------------------
+
 bpm_match = re.search(
     r"\*\*BPM:\*\*\s*(\d+)",
     package,
@@ -108,52 +134,115 @@ if not bpm_match:
 
 bpm = int(bpm_match.group(1)) if bpm_match else 120
 
-if not caption:
-    raise ValueError("ACE-Step music prompt is empty.")
-
-if not instrumental and not lyrics:
-    raise ValueError("Vocal project has no lyrics.")
-
 
 print("Project:", PROJECT_ID)
 print("Instrumental:", instrumental)
 print("BPM:", bpm)
+print("Selected model:", MODEL)
 print("Connecting to ACE-Step...")
 
 
-# Connect to Hugging Face using the supported token parameter
+# -----------------------------------------
+# 5. CONNECT TO HUGGING FACE
+# -----------------------------------------
+
 client = Client(
     SPACE_URL,
     token=os.environ["HF_TOKEN"]
 )
 
 
-# Generate music
+# -----------------------------------------
+# 6. GENERATE MUSIC
+# -----------------------------------------
+
 result = client.predict(
-    caption, lyrics, bpm, "", "4", "en",
-    8, 7.0, True, "-1",
-    None, 40, 1, None, None, 0, -1,
+    MODEL,
+    caption,
+    lyrics,
+    bpm,
+    "",
+    "4",
+    "en",
+    8,
+    7.0,
+    True,
+    "-1",
+    None,
+    40,
+    1,
+    None,
+    None,
+    0,
+    -1,
     "Fill the audio semantic mask based on the given conditions:",
-    1.0, 0.0, False, False, 0.0, 1.0,
-    3.0, "ode", "euler", 0.0, 0.0,
-    True, "double", 0.02, 0.06, "haar", "",
-    "mp3", "192k", 48000, 0.85, True,
-    2.0, 0, 0.9, "NO USER INPUT",
-    True, False, True, False, True, False,
-    False, 0.5, 1,
-    None, [], True, -1.0, 0.0, 0.0,
-    0.0, 1.0, "balanced", 0.5, 0.0, "",
-    False, None, None, 0.0, 1.0, 1, False,
+    1.0,
+    0.0,
+    False,
+    False,
+    0.0,
+    1.0,
+    3.0,
+    "ode",
+    "euler",
+    0.0,
+    0.0,
+    True,
+    "double",
+    0.02,
+    0.06,
+    "haar",
+    "",
+    "mp3",
+    "192k",
+    48000,
+    0.85,
+    True,
+    2.0,
+    0,
+    0.9,
+    "NO USER INPUT",
+    True,
+    False,
+    True,
+    False,
+    True,
+    False,
+    False,
+    0.5,
+    1,
+    None,
+    [],
+    True,
+    -1.0,
+    0.0,
+    0.0,
+    0.0,
+    1.0,
+    "balanced",
+    0.5,
+    0.0,
+    "",
+    False,
+    None,
+    None,
+    0.0,
+    1.0,
+    1,
+    False,
     api_name="/generation_wrapper"
 )
 
 
-# Check generated audio output
+# -----------------------------------------
+# 7. VERIFY GENERATED AUDIO
+# -----------------------------------------
+
 try:
     mp3_path = result[8][0]
 except (IndexError, TypeError):
     raise RuntimeError(
-        "ACE-Step returned an unexpected result structure: "
+        "Unexpected ACE-Step result structure: "
         + repr(result)
     )
 
@@ -167,7 +256,10 @@ if not mp3_path.exists():
 print("MP3 generated:", mp3_path)
 
 
-# Connect to Google Drive
+# -----------------------------------------
+# 8. CONNECT TO GOOGLE DRIVE
+# -----------------------------------------
+
 service_account_json = json.loads(
     os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]
 )
@@ -186,10 +278,15 @@ drive = build(
 
 parent_id = os.environ["GOOGLE_DRIVE_FOLDER_ID"]
 
-folder_name = "Instrumentals" if instrumental else "Songs"
+folder_name = (
+    "Instrumentals" if instrumental else "Songs"
+)
 
 
-# Find or create destination folder
+# -----------------------------------------
+# 9. FIND OR CREATE DESTINATION FOLDER
+# -----------------------------------------
+
 query = (
     f"name = '{folder_name}' "
     f"and '{parent_id}' in parents "
@@ -217,7 +314,10 @@ else:
     destination_id = folder["id"]
 
 
-# Upload MP3 privately
+# -----------------------------------------
+# 10. UPLOAD PRIVATE MP3
+# -----------------------------------------
+
 safe_title = re.sub(
     r"[^A-Za-z0-9_-]+",
     "_",
@@ -240,7 +340,10 @@ uploaded_file = drive.files().create(
 ).execute()
 
 
-# Update project metadata
+# -----------------------------------------
+# 11. UPDATE PROJECT METADATA
+# -----------------------------------------
+
 metadata["status"] = "Generated"
 metadata["audio_file"] = mp3_name
 metadata["audio_drive_file_id"] = uploaded_file["id"]
@@ -249,10 +352,18 @@ metadata["generated_at"] = datetime.now(
 ).isoformat()
 
 METADATA_FILE.write_text(
-    json.dumps(metadata, indent=2, ensure_ascii=False),
+    json.dumps(
+        metadata,
+        indent=2,
+        ensure_ascii=False
+    ),
     encoding="utf-8"
 )
 
+
+# -----------------------------------------
+# 12. COMPLETION
+# -----------------------------------------
 
 print("===================================")
 print("SONG GENERATION COMPLETE")
