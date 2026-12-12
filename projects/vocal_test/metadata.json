@@ -1,0 +1,13 @@
+{
+  "project_id": "vocal_test",
+  "song_title": "Vocal Test",
+  "genre": "K-pop",
+  "vocal": "Female",
+  "instrumental": false,
+  "duration": "Short",
+  "mood": "Emotional and catchy",
+  "approval_required": "lyrics",
+  "status": "Awaiting lyrics approval",
+  "audio_file": null,
+  "created_by": "Humble Music Employees"
+}
