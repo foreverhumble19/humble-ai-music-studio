@@ -1,6 +1,5 @@
 
 import os
-import sys
 from gradio_client import Client
 
 SPACE_URL = "https://ace-music-ace-step-v1-5.hf.space"
@@ -9,71 +8,50 @@ def main():
     token = os.environ.get("HF_TOKEN")
 
     if not token:
-        raise RuntimeError("HF_TOKEN GitHub Secret is missing.")
+        raise RuntimeError("HF_TOKEN is missing.")
 
     print("Connecting to ACE-Step...")
 
-    client = Client(
-        SPACE_URL,
-        token=token
+    client = Client(SPACE_URL, token=token)
+
+    print("\nCONNECTED")
+    print("Inspecting available API endpoints...")
+
+    api = client.view_api(
+        return_format="dict",
+        print_info=False
     )
 
-    print("Connected successfully.")
+    print("\n================================")
+    print("API CONFIGURATION TYPE")
+    print("================================")
+    print(type(api))
 
-    config = client.config
+    print("\n================================")
+    print("AVAILABLE API NAMES")
+    print("================================")
 
-    components = {
-        item["id"]: item
-        for item in config.get("components", [])
-    }
+    if isinstance(api, dict):
+        print("TOP LEVEL KEYS:", list(api.keys()))
 
-    target = None
+        for key, value in api.items():
+            print(f"\nSECTION: {key}")
+            print("TYPE:", type(value))
 
-    for dependency in config.get("dependencies", []):
-        if dependency.get("api_name") == "/generation_wrapper":
-            target = dependency
-            break
+            if isinstance(value, dict):
+                for name in value.keys():
+                    print("API:", name)
 
-    if target is None:
-        raise RuntimeError(
-            "Could not find /generation_wrapper in ACE-Step configuration."
-        )
+            elif isinstance(value, list):
+                for item in value:
+                    print(item)
 
-    print("\n=========================================")
-    print("ACE-STEP LIVE DEFAULT VALUES")
-    print("=========================================")
-
-    inputs = target.get("inputs", [])
-
-    print("Total inputs:", len(inputs))
-
-    for index, component_id in enumerate(inputs):
-        component = components.get(component_id, {})
-        props = component.get("props", {})
-
-        label = props.get("label")
-        default = props.get("value")
-        component_type = component.get("type")
-
-        choices = props.get("choices")
-
-        print("-----------------------------------------")
-        print("INPUT NUMBER:", index)
-        print("COMPONENT ID:", component_id)
-        print("LABEL:", label)
-        print("COMPONENT:", component_type)
-        print("DEFAULT VALUE:", repr(default))
-
-        if choices:
-            print("CHOICES:", repr(choices))
-
-    print("-----------------------------------------")
-    print("=========================================")
+    print("\n================================")
     print("INSPECTION COMPLETE")
-    print("No music was generated.")
-    print("No Google Drive files were uploaded.")
-    print("No project metadata was changed.")
-    print("=========================================")
+    print("No music generated.")
+    print("No files uploaded.")
+    print("No metadata changed.")
+    print("================================")
 
 if __name__ == "__main__":
     main()
