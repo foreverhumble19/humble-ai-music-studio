@@ -10,22 +10,18 @@ from google.oauth2 import service_account
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-# --------------------------------------------------
-# CONFIGURATION
-# --------------------------------------------------
-
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_ID = os.environ["PROJECT_ID"]
+
+if not re.fullmatch(r"[A-Za-z0-9_-]+", PROJECT_ID):
+    raise ValueError("Invalid project ID.")
+
 PROJECT_DIR = ROOT / "projects" / PROJECT_ID
 
 METADATA_FILE = PROJECT_DIR / "metadata.json"
 PACKAGE_FILE = PROJECT_DIR / "song_package.md"
 
 SPACE_URL = "https://ace-music-ace-step-v1-5.hf.space"
-
-# --------------------------------------------------
-# APPROVAL CHECK
-# --------------------------------------------------
 
 if not METADATA_FILE.exists() or not PACKAGE_FILE.exists():
     raise FileNotFoundError("Project metadata or song package is missing.")
@@ -44,9 +40,6 @@ if metadata.get("status") != "Approved for generation":
 
 instrumental = metadata.get("instrumental", False)
 
-# --------------------------------------------------
-# READ SONG PACKAGE
-# --------------------------------------------------
 
 def extract_section(text, start_pattern, end_pattern):
     match = re.search(
@@ -55,10 +48,13 @@ def extract_section(text, start_pattern, end_pattern):
         re.IGNORECASE | re.DOTALL
     )
     if not match:
-        raise ValueError(f"Could not find package section: {start_pattern}")
+        raise ValueError(
+            f"Could not find package section: {start_pattern}"
+        )
     return match.group(1).strip()
 
 
+# Extract lyrics
 lyrics_section = extract_section(
     package,
     r"##\s*2\.\s*SONG CONTENT.*?\n",
@@ -76,6 +72,8 @@ else:
     )
     lyrics = lyrics_section.strip()
 
+
+# Extract ACE-Step prompt
 prompt_section = extract_section(
     package,
     r"##\s*5\.\s*ACE-STEP MUSIC GENERATION PROMPT\s*\n",
@@ -83,14 +81,18 @@ prompt_section = extract_section(
 )
 
 caption_lines = []
+
 for line in prompt_section.splitlines():
     line = re.sub(r"^\s*>\s?", "", line)
     line = line.strip()
+
     if line:
         caption_lines.append(line)
 
 caption = "\n".join(caption_lines)
 
+
+# Extract BPM
 bpm_match = re.search(
     r"\*\*BPM:\*\*\s*(\d+)",
     package,
@@ -112,25 +114,21 @@ if not caption:
 if not instrumental and not lyrics:
     raise ValueError("Vocal project has no lyrics.")
 
+
 print("Project:", PROJECT_ID)
 print("Instrumental:", instrumental)
 print("BPM:", bpm)
 print("Connecting to ACE-Step...")
 
-# --------------------------------------------------
-# CONNECT TO ACE-STEP
-# --------------------------------------------------
 
+# Connect to Hugging Face using the supported token parameter
 client = Client(
     SPACE_URL,
-    hf_token=os.environ["HF_TOKEN"]
+    token=os.environ["HF_TOKEN"]
 )
 
-# --------------------------------------------------
-# GENERATE AUDIO
-# Uses the tested /generation_wrapper parameters.
-# --------------------------------------------------
 
+# Generate music
 result = client.predict(
     caption, lyrics, bpm, "", "4", "en",
     8, 7.0, True, "-1",
@@ -149,7 +147,8 @@ result = client.predict(
     api_name="/generation_wrapper"
 )
 
-# The tested result structure returns the MP3 at result[8][0].
+
+# Check generated audio output
 try:
     mp3_path = result[8][0]
 except (IndexError, TypeError):
@@ -161,14 +160,14 @@ except (IndexError, TypeError):
 mp3_path = Path(mp3_path)
 
 if not mp3_path.exists():
-    raise FileNotFoundError(f"Generated MP3 not found: {mp3_path}")
+    raise FileNotFoundError(
+        f"Generated MP3 not found: {mp3_path}"
+    )
 
 print("MP3 generated:", mp3_path)
 
-# --------------------------------------------------
-# CONNECT TO GOOGLE DRIVE
-# --------------------------------------------------
 
+# Connect to Google Drive
 service_account_json = json.loads(
     os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"]
 )
@@ -189,7 +188,8 @@ parent_id = os.environ["GOOGLE_DRIVE_FOLDER_ID"]
 
 folder_name = "Instrumentals" if instrumental else "Songs"
 
-# Find the destination folder, or create it.
+
+# Find or create destination folder
 query = (
     f"name = '{folder_name}' "
     f"and '{parent_id}' in parents "
@@ -213,12 +213,11 @@ else:
         },
         fields="id"
     ).execute()
+
     destination_id = folder["id"]
 
-# --------------------------------------------------
-# UPLOAD MP3 TO PRIVATE GOOGLE DRIVE
-# --------------------------------------------------
 
+# Upload MP3 privately
 safe_title = re.sub(
     r"[^A-Za-z0-9_-]+",
     "_",
@@ -240,10 +239,8 @@ uploaded_file = drive.files().create(
     fields="id,name,webViewLink"
 ).execute()
 
-# --------------------------------------------------
-# UPDATE PROJECT METADATA
-# --------------------------------------------------
 
+# Update project metadata
 metadata["status"] = "Generated"
 metadata["audio_file"] = mp3_name
 metadata["audio_drive_file_id"] = uploaded_file["id"]
@@ -256,6 +253,7 @@ METADATA_FILE.write_text(
     encoding="utf-8"
 )
 
+
 print("===================================")
 print("SONG GENERATION COMPLETE")
 print("Project:", PROJECT_ID)
@@ -263,4 +261,3 @@ print("MP3:", mp3_name)
 print("Drive folder:", folder_name)
 print("Drive file ID:", uploaded_file["id"])
 print("===================================")
-
