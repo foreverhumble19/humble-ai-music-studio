@@ -1,0 +1,386 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Humble AI Music Studio</title>
+<style>
+:root {
+  --bg:#080d0b;
+  --panel:#101914;
+  --panel2:#14221a;
+  --green:#37e887;
+  --muted:#91a49a;
+  --border:#24372c;
+}
+* {box-sizing:border-box}
+body {
+  margin:0;
+  background:var(--bg);
+  color:#eef8f1;
+  font-family:Arial, sans-serif;
+}
+header {
+  height:72px;
+  padding:0 5%;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  border-bottom:1px solid var(--border);
+  background:#0b120e;
+}
+.logo {font-size:19px;font-weight:bold}
+.logo span {color:var(--green)}
+.status {color:var(--green);font-size:12px}
+main {max-width:1250px;margin:auto;padding:30px 22px}
+h1 {font-size:30px;margin-bottom:8px}
+.subtitle {color:var(--muted);margin-top:0}
+.section-title {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin:30px 0 16px;
+}
+.section-title h2 {font-size:19px;margin:0}
+.tag {
+  color:var(--green);
+  background:#143322;
+  padding:6px 10px;
+  border-radius:20px;
+  font-size:11px;
+}
+.stats {
+  display:grid;
+  grid-template-columns:repeat(3,1fr);
+  gap:14px;
+}
+.stat,.employee,.panel {
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:13px;
+  padding:19px;
+}
+.stat small {color:var(--muted)}
+.stat strong {display:block;font-size:25px;margin-top:9px}
+.green {color:var(--green)}
+.employees {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:14px;
+}
+.employee {text-align:center;position:relative;overflow:hidden}
+.avatar {
+  width:85px;height:85px;
+  margin:5px auto 15px;
+  border-radius:24px;
+  display:grid;place-items:center;
+  font-size:39px;
+  background:linear-gradient(145deg,#183d29,#102017);
+  border:1px solid #286440;
+  animation:float 3s ease-in-out infinite;
+}
+.employee:nth-child(2) .avatar {animation-delay:.4s}
+.employee:nth-child(3) .avatar {animation-delay:.8s}
+.employee:nth-child(4) .avatar {animation-delay:1.2s}
+@keyframes float {
+  0%,100% {transform:translateY(0)}
+  50% {transform:translateY(-6px)}
+}
+.employee h3 {font-size:15px;margin:8px 0}
+.employee p {font-size:12px;color:var(--muted);min-height:30px}
+.employee .working {font-size:11px;color:var(--green)}
+.layout {
+  display:grid;
+  grid-template-columns:1.2fr .8fr;
+  gap:16px;
+  align-items:start;
+}
+.panel h2 {font-size:19px;margin-top:0}
+label {
+  display:block;
+  color:var(--muted);
+  font-size:12px;
+  margin:15px 0 7px;
+}
+input,select,textarea {
+  width:100%;
+  padding:12px;
+  background:#09110c;
+  color:white;
+  border:1px solid var(--border);
+  border-radius:8px;
+  outline:none;
+}
+input:focus,select:focus,textarea:focus {
+  border-color:var(--green);
+}
+textarea {resize:vertical;min-height:75px}
+.two {
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:12px;
+}
+button {
+  border:0;
+  background:var(--green);
+  color:#06110a;
+  font-weight:bold;
+  padding:13px 18px;
+  border-radius:8px;
+  cursor:pointer;
+}
+button:hover {filter:brightness(1.1)}
+.secondary {
+  background:#1a2a20;
+  color:var(--green);
+  border:1px solid var(--border);
+}
+.full {width:100%;margin-top:18px}
+.note {
+  background:#10251a;
+  border:1px solid #235538;
+  color:#b9e9ca;
+  padding:12px;
+  border-radius:9px;
+  font-size:12px;
+  line-height:1.6;
+  margin-top:15px;
+}
+.library {
+  border:1px dashed #34503e;
+  border-radius:10px;
+  padding:30px 15px;
+  text-align:center;
+  color:var(--muted);
+  font-size:13px;
+}
+.library div {font-size:32px;margin-bottom:10px}
+footer {
+  text-align:center;
+  color:#607267;
+  padding:30px;
+  font-size:11px;
+}
+@media(max-width:850px) {
+  .employees {grid-template-columns:repeat(2,1fr)}
+  .layout {grid-template-columns:1fr}
+}
+@media(max-width:520px) {
+  .stats {grid-template-columns:1fr}
+  h1 {font-size:25px}
+  header {padding:0 16px}
+  main {padding:22px 14px}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">HUMBLE <span>AI MUSIC STUDIO</span></div>
+  <div class="status">● STUDIO ONLINE</div>
+</header>
+
+<main>
+  <h1>Music Production Office</h1>
+  <p class="subtitle">Your AI music team is ready to create.</p>
+
+  <div class="stats">
+    <div class="stat">
+      <small>AI EMPLOYEES</small>
+      <strong class="green">04</strong>
+    </div>
+    <div class="stat">
+      <small>SONGS CREATED</small>
+      <strong id="songCount">00</strong>
+    </div>
+    <div class="stat">
+      <small>PRODUCTION STATUS</small>
+      <strong style="font-size:17px">Standby</strong>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <h2>Our Music Employees</h2>
+    <span class="tag">4 TEAM MEMBERS</span>
+  </div>
+
+  <div class="employees">
+    <div class="employee">
+      <div class="avatar">🎧</div>
+      <h3>Music Director</h3>
+      <p>Plans concepts, genres and musical direction.</p>
+      <div class="working">● READY</div>
+    </div>
+    <div class="employee">
+      <div class="avatar">✍️</div>
+      <h3>Songwriter</h3>
+      <p>Creates lyrics, hooks and memorable choruses.</p>
+      <div class="working">● READY</div>
+    </div>
+    <div class="employee">
+      <div class="avatar">🎼</div>
+      <h3>Composer</h3>
+      <p>Prepares melodies, BPM and music arrangements.</p>
+      <div class="working">● READY</div>
+    </div>
+    <div class="employee">
+      <div class="avatar">🎚️</div>
+      <h3>Music Producer</h3>
+      <p>Manages generation and final song production.</p>
+      <div class="working">● READY</div>
+    </div>
+  </div>
+
+  <div class="section-title">
+    <h2>Music Production Dashboard</h2>
+    <span class="tag">NEW PROJECT</span>
+  </div>
+
+  <div class="layout">
+    <div class="panel">
+      <h2>🎵 Create a Song</h2>
+      <form id="songForm">
+        <label>Song Title</label>
+        <input id="title" placeholder="Enter your song title" required>
+
+        <label>Song Idea / Description</label>
+        <textarea id="idea" placeholder="Describe the song you want to create..." required></textarea>
+
+        <div class="two">
+          <div>
+            <label>Genre</label>
+            <select id="genre">
+              <option>Pop</option>
+              <option>K-pop</option>
+              <option>EDM</option>
+              <option>Hip-hop</option>
+              <option>R&B</option>
+              <option>Rock</option>
+              <option>Ballad</option>
+              <option>Jazz</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label>Vocals</label>
+            <select id="vocal">
+              <option>Male</option>
+              <option>Female</option>
+              <option>Duet</option>
+              <option>Instrumental</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="two">
+          <div>
+            <label>BPM</label>
+            <input id="bpm" type="number" min="40" max="240" value="120">
+          </div>
+          <div>
+            <label>Duration</label>
+            <select id="duration">
+              <option value="40">40 seconds (Test)</option>
+              <option value="90">90 seconds</option>
+              <option value="120">2 minutes</option>
+              <option value="180">3 minutes</option>
+              <option value="240">4 minutes</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Mood</label>
+        <select id="mood">
+          <option>Energetic</option>
+          <option>Emotional</option>
+          <option>Romantic</option>
+          <option>Dark</option>
+          <option>Happy</option>
+          <option>Dreamy</option>
+          <option>Epic</option>
+        </select>
+
+        <button class="full" type="submit">＋ Prepare Song Project</button>
+      </form>
+      <div class="note">
+        Human approval comes before music generation. The Colab generation connection will be added in a later stage.
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>📁 Project Preview</h2>
+      <div id="preview" class="library">
+        <div>🎶</div>
+        No song project prepared yet.<br>
+        Your next project will appear here.
+      </div>
+
+      <div class="section-title">
+        <h2>Song Library</h2>
+      </div>
+      <div class="library">
+        <div>💿</div>
+        Your Google Drive song library will appear here once connected.
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer>HUMBLE AI MUSIC STUDIO · INDEPENDENT MUSIC PRODUCTION SYSTEM</footer>
+
+<script>
+let count = 0;
+
+document.getElementById("songForm").addEventListener("submit", function(event) {
+  event.preventDefault();
+
+  const project = {
+    title: document.getElementById("title").value,
+    idea: document.getElementById("idea").value,
+    genre: document.getElementById("genre").value,
+    vocal: document.getElementById("vocal").value,
+    bpm: document.getElementById("bpm").value,
+    duration: document.getElementById("duration").value,
+    mood: document.getElementById("mood").value
+  };
+
+  count++;
+  document.getElementById("songCount").textContent =
+    String(count).padStart(2, "0");
+
+  document.getElementById("preview").className = "";
+  document.getElementById("preview").innerHTML = `
+    <div style="text-align:left;line-height:1.9">
+      <span class="tag">PROJECT PREPARED</span>
+      <h3>${escapeHTML(project.title)}</h3>
+      <p style="color:#91a49a;font-size:12px">
+        ${escapeHTML(project.genre)} · ${escapeHTML(project.vocal)}
+      </p>
+      <p style="font-size:13px">BPM: ${escapeHTML(project.bpm)}</p>
+      <p style="font-size:13px">Duration: ${escapeHTML(project.duration)} seconds</p>
+      <p style="font-size:13px">Mood: ${escapeHTML(project.mood)}</p>
+      <p style="font-size:12px;color:#91a49a">
+        ${escapeHTML(project.idea)}
+      </p>
+      <p style="color:#37e887;font-size:12px">
+        Waiting for human approval.
+      </p>
+    </div>
+  `;
+});
+
+function escapeHTML(value) {
+  return String(value).replace(/[&<>"']/g, function(char) {
+    return {
+      "&":"&amp;",
+      "<":"&lt;",
+      ">":"&gt;",
+      '"':"&quot;",
+      "'":"&#39;"
+    }[char];
+  });
+}
+</script>
+</body>
+</html>
