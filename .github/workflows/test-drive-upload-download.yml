@@ -1,0 +1,71 @@
+name: Test Google Drive Upload and Download
+
+on:
+  workflow_dispatch:
+
+jobs:
+  drive-roundtrip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Google Drive client
+        run: pip install --quiet google-api-python-client google-auth
+
+      - name: Upload, download, verify, and clean up test file
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          GOOGLE_MUSIC_FOLDER_ID: "14W6p7zwCowSuHeFpn1SVZj2c_AXjT1vQ"
+        run: |
+          python - <<'PY'
+          import io
+          import json
+          import os
+          from google.oauth2 import service_account
+          from googleapiclient.discovery import build
+          from googleapiclient.http import MediaIoBaseUpload, MediaIoBaseDownload
+
+          payload = b"Humble AI Music Studio Drive round-trip test.\n"
+          created_file_id = None
+
+          try:
+              info = json.loads(os.environ["GOOGLE_SERVICE_ACCOUNT_JSON"])
+              credentials = service_account.Credentials.from_service_account_info(
+                  info,
+                  scopes=["https://www.googleapis.com/auth/drive"],
+              )
+              drive = build("drive", "v3", credentials=credentials, cache_discovery=False)
+
+              metadata = {
+                  "name": "humble-music-drive-test.txt",
+                  "mimeType": "text/plain",
+                  "parents": [os.environ["GOOGLE_MUSIC_FOLDER_ID"]],
+              }
+              uploaded = drive.files().create(
+                  body=metadata,
+                  media_body=MediaIoBaseUpload(io.BytesIO(payload), mimetype="text/plain"),
+                  fields="id,name",
+                  supportsAllDrives=True,
+              ).execute()
+              created_file_id = uploaded["id"]
+              print("UPLOAD_OK: temporary test file created in the music folder.")
+
+              request = drive.files().get_media(fileId=created_file_id, supportsAllDrives=True)
+              downloaded = io.BytesIO()
+              downloader = MediaIoBaseDownload(downloaded, request)
+              done = False
+              while not done:
+                  _, done = downloader.next_chunk()
+
+              if downloaded.getvalue() != payload:
+                  raise RuntimeError("Downloaded test file did not match the uploaded content.")
+
+              print("DOWNLOAD_OK: downloaded content matches the uploaded content.")
+          finally:
+              if created_file_id:
+                  drive.files().delete(fileId=created_file_id, supportsAllDrives=True).execute()
+                  print("CLEANUP_OK: temporary test file deleted.")
+          PY
