@@ -45,7 +45,9 @@ async function handle(request,env) {
     let body; try { body=await request.json(); } catch { return response({error:"Invalid JSON"},400,headers); }
     const title=String(body.title||"").trim(), lyrics=String(body.lyrics||"").trim();
     if(!validText(title,80)) return response({error:"Song title is required (max 80 characters)."},400,headers);
-    if(!validText(lyrics,12000)) return response({error:"Lyrics are required before submitting for approval."},400,headers);
+    const instrumental=String(body.vocal||"").toLowerCase()==="instrumental";
+    if(!instrumental && !validText(lyrics,12000)) return response({error:"Lyrics are required before submitting for approval."},400,headers);
+    if(instrumental && lyrics.length>12000) return response({error:"Lyrics field is too long."},400,headers);
     const ip=request.headers.get("CF-Connecting-IP")||"unknown", ipHash=await sha256(ip);
     const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
     if((count?.n||0)>=5) return response({error:"Daily request limit reached. Please try again tomorrow."},429,headers);
