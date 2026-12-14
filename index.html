@@ -51,16 +51,62 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 @media(max-width:950px){.grid{grid-template-columns:1fr 1fr}.avatar{height:200px}}
 @media(max-width:650px){body{padding:12px}.team{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}header{align-items:flex-start}nav{width:100%}nav a{flex:1;text-align:center;padding:8px 5px;font-size:13px}.two{grid-template-columns:1fr 1fr}.kv div{grid-template-columns:75px 1fr auto}.avatar{height:180px}}
 @media(prefers-reduced-motion:no-preference){.dot{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.35}}}
+
+/* Clean public-facing studio refresh */
+body{padding:0;background:#07110e;color:#f1f8f4;font-family:Inter,"Segoe UI",system-ui,sans-serif}
+.wrap{max-width:1120px;padding:0 28px}
+header{padding:22px 0 18px;margin-bottom:22px;border-bottom:1px solid #1b342a}
+.logo{width:44px;height:44px;border:1px solid #2b8b60;border-radius:14px;font-size:24px;box-shadow:none;background:#10271d}
+h1{font-size:19px;letter-spacing:-.4px}h1 span{display:inline;color:#62dda0;margin-left:4px}.sub{letter-spacing:2px;font-size:9px;margin-top:4px}
+nav{gap:5px}nav a{border:0;border-radius:9px;padding:9px 14px;color:#a8bdb1;font-size:13px}nav a.active{background:#153527;color:#7be5ad}
+.status{font-size:12px;color:#91dcb0}.dot{width:7px;height:7px;box-shadow:none}
+main{display:block;min-height:68vh}.grid{display:block;max-width:760px;margin:0 auto}
+.grid>.col{display:contents}
+#team,#gpu-worker,.steps,.activity-list{display:none!important}
+.panel{background:#0d1d16;border:1px solid #203d2e;border-radius:18px;padding:24px;box-shadow:none;margin:0 0 18px}
+.hero{min-height:310px;border:1px solid #244633;border-radius:22px;padding:42px 48px;margin:0 0 28px;background:radial-gradient(ellipse at 82% 40%,#194c35 0%,#10281d 34%,#0d1d16 75%);display:flex;align-items:center;justify-content:space-between;overflow:hidden;gap:30px}
+.hero-copy{max-width:560px}.eyebrow,.section-kicker{color:#72dca2;font-size:10px;font-weight:800;letter-spacing:2px;margin-bottom:12px}
+.hero h2{font-size:clamp(30px,5vw,48px);line-height:1.08;letter-spacing:-1.8px;margin:0 0 14px;max-width:520px}
+.hero p{max-width:470px;color:#b0c8ba;font-size:15px;margin:0 0 24px}
+.hero-cta{display:inline-flex;text-decoration:none;align-items:center;gap:18px}
+.hero-art{width:220px;height:220px;flex:0 0 220px;display:grid;place-items:center;position:relative}
+.disc{width:178px;height:178px;border-radius:50%;display:grid;place-items:center;background:repeating-radial-gradient(circle at center,#111b16 0 5px,#263c30 6px 7px);border:1px solid #4c956c;box-shadow:0 0 65px #39b87935}
+.disc:before{content:"";position:absolute;width:64px;height:64px;border-radius:50%;background:#70d99e;border:8px solid #153524}
+.disc span{position:relative;z-index:1;color:#092014;font-size:27px}
+.soundwave{position:absolute;bottom:0;display:flex;align-items:center;gap:5px;height:42px}
+.soundwave i{display:block;width:4px;border-radius:8px;background:#76dda4;height:var(--h,18px)}
+.soundwave i:nth-child(3n){--h:34px}.soundwave i:nth-child(3n+1){--h:23px}.soundwave i:nth-child(4n){--h:13px}
+.create-panel h2,.library-panel h2{font-size:25px;letter-spacing:-.6px;margin:0 0 8px}
+.intro-copy{margin:0 0 22px;font-size:13px}
+label{font-size:12px;color:#d9e9df;gap:7px}
+input,select,textarea{background:#091710;border:1px solid #294735;border-radius:10px;padding:12px;color:#f1f8f4}
+input:focus,select:focus,textarea:focus{outline:2px solid #4dbb7e;outline-offset:1px}
+textarea{min-height:110px}
+.choice{background:#0a1912;border-color:#294735}.choice:has(input:checked){border-color:#55c98a;background:#10291d}
+.primary{background:#63d99b;color:#092014;border-radius:11px;font-size:14px;padding:13px 18px;box-shadow:none}
+.btn{border:1px solid #315440;background:#12271c;color:#a9e7c1;border-radius:9px}
+.result{border-color:#3b8f60;background:#10271b}
+.library-panel{max-width:760px;margin:0 auto}
+.song{align-items:flex-start}.song-actions{flex-shrink:0}
+#cloud-library-status{margin:5px 0 14px}
+footer{border-top:1px solid #1b342a;margin-top:35px}
+@media(max-width:700px){.wrap{padding:0 15px}header{gap:12px;padding:16px 0}.hero{padding:28px 24px;min-height:260px}.hero-art{width:110px;height:150px;flex-basis:110px}.disc{width:110px;height:110px}.disc:before{width:42px;height:42px;border-width:5px}.soundwave{transform:scale(.75)}.panel{padding:18px}.hero h2{font-size:32px}}
+@media(max-width:480px){.hero-art{display:none}nav{width:auto}nav a{padding:8px 10px}.brand{gap:8px}.logo{width:38px;height:38px}}
+
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <div class="brand"><div class="logo">♫</div><div><h1>Humble AI <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
-  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Studio</a><a href="#library" data-page="library">Library</a><a href="#settings" data-page="settings">Settings</a></nav>
-  <div class="status"><span class="dot"></span>Office open</div>
+  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#library" data-page="library">My Music</a></nav>
+  <div class="status"><span class="dot"></span>Music studio</div>
 </header>
 <main>
+<section class="page hero" data-pages="home" id="welcome">
+  <div class="hero-copy"><div class="eyebrow">YOUR AI MUSIC WORKSPACE</div><h2>Make music that sounds like you.</h2><p>Turn an idea, a mood, or your lyrics into an original song. Start creating in a few simple steps.</p><a class="primary hero-cta" href="#studio">Create your first song <span aria-hidden="true">→</span></a></div>
+  <div class="hero-art" aria-hidden="true"><div class="disc"><span>♫</span></div><div class="soundwave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+</section>
 <section id="team" class="team">
   <article class="panel employee"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
   <article class="panel employee"><div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div><h3>Mia</h3><div class="role">Songwriter</div><div class="work" id="mia-status">Waiting for a project</div></article>
@@ -69,8 +115,8 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 </section>
 <div class="grid">
 <div class="col">
-<section class="panel page" data-pages="home studio" id="create">
-<h2>♫ Create a New Song</h2>
+<section class="panel page create-panel" data-pages="studio" id="create">
+<div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
 <label>Song idea / description<textarea id="idea" maxlength="1000" placeholder="Describe the song you want to create..."></textarea></label>
@@ -90,17 +136,17 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 <label id="lyrics-input-label" style="margin-top:12px" hidden><span id="lyrics-input-title">Your existing lyrics</span><textarea id="lyrics" maxlength="12000" placeholder="Paste or write your lyrics here..."></textarea></label>
 <p class="muted" id="lyrics-help" style="font-size:12px">Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.</p>
 </div>
-<div class="error" id="error" role="alert"></div><button class="primary" type="submit">Prepare Song Project</button>
+<div class="error" id="error" role="alert"></div><button class="primary" type="submit">Continue to lyrics review <span aria-hidden="true">→</span></button>
 </form>
 <div class="result" id="result" hidden></div>
 </section>
-<section class="panel page" data-pages="settings" id="settings">
+<section class="panel page" data-pages="settings" hidden id="settings">
 <h2>⚙ Studio Settings</h2><form id="settings-form"><label>GitHub repository<input id="repo" placeholder="username/humble-ai-music-studio"></label><p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p><button class="btn" type="submit">Save Settings</button></form><p class="error" id="settings-error"></p>
 </section>
 </div>
 <div class="col">
-<section class="panel page" data-pages="home studio"><h2>Production Pipeline</h2><div class="steps"><div class="step"><b>1</b>Idea</div><div class="step"><b>2</b>Lyrics</div><div class="step"><b>3</b>Music</div><div class="step"><b>4</b>Saved</div></div><p class="muted" style="margin-top:16px">Your lyrics must be reviewed and approved before music production.</p></section>
-<section class="panel page" data-pages="home studio" id="gpu-worker">
+<section class="panel page" data-pages="settings" hidden><h2>Production Pipeline</h2><div class="steps"><div class="step"><b>1</b>Idea</div><div class="step"><b>2</b>Lyrics</div><div class="step"><b>3</b>Music</div><div class="step"><b>4</b>Saved</div></div><p class="muted" style="margin-top:16px">Your lyrics must be reviewed and approved before music production.</p></section>
+<section class="panel page" data-pages="settings" hidden id="gpu-worker">
 <h2>☁ ACE-Step GPU Worker</h2>
 <p class="muted">Start the Colab T4 worker to process GitHub-approved songs.</p>
 <div class="review-status" id="worker-status"><strong>Checking worker…</strong></div>
@@ -111,14 +157,14 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 </div>
 <p class="review-note">Colab still requires you to connect the runtime and run the notebook. Keep it open while jobs are processing.</p>
 </section>
-<section class="panel page" data-pages="home studio"><h2>Recent Activity</h2><ul class="activity-list" id="activity"><li class="empty">No activity yet. Create your first song project.</li></ul></section>
-<section class="panel page" data-pages="settings"><h2>System Connections</h2><p class="muted">AI lyrics generation: Backend not connected yet.</p><p class="muted">ACE-Step: Controlled through the Colab GPU worker.</p><p class="muted">Google Drive: Colab worker saves generated MP3 files to Drive; website library sync is pending.</p><p class="muted">GitHub: Worker queue and status connected; website project/approval sync is pending.</p></section>
+<section class="panel page" data-pages="settings" hidden><h2>Recent Activity</h2><ul class="activity-list" id="activity"><li class="empty">No activity yet. Create your first song project.</li></ul></section>
+<section class="panel page" data-pages="settings" hidden><h2>System Connections</h2><p class="muted">AI lyrics generation: Backend not connected yet.</p><p class="muted">ACE-Step: Controlled through the Colab GPU worker.</p><p class="muted">Google Drive: Colab worker saves generated MP3 files to Drive; website library sync is pending.</p><p class="muted">GitHub: Worker queue and status connected; website project/approval sync is pending.</p></section>
 </div>
 <div class="col">
-<section class="panel page" data-pages="home library"><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
-<section class="panel page" data-pages="home library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><h2>♫ Generated Songs</h2><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Loading your generated songs…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul></section>
-<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs are listed separately and can be downloaded here.</p></section>
-<section class="panel page" data-pages="home library" id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
+<section class="panel page" data-pages="settings" hidden><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
+<section class="panel page library-panel" data-pages="library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><div><div class="section-kicker">YOUR COLLECTION</div><h2>My Music</h2></div><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Loading your generated songs…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul></section>
+<section class="panel page" data-pages="settings" hidden><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs are listed separately and can be downloaded here.</p></section>
+<section class="panel page" data-pages="settings" hidden id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
 <section class="panel" id="composition-panel" hidden><h2>♫ Leo — Composition Preparation</h2><p class="muted">Leo prepares your approved lyrics and music settings for ACE-Step.</p><div id="composition-content"><p class="empty">Select an approved song to begin.</p></div></section>
 </div>
 </div>
@@ -264,7 +310,7 @@ $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
 refreshCloudLibrary();
-function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home"&&current!=="studio";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
+function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=true;document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
 $("repo").value=state.repo||"";updateLyricsFields();render();showPage();
