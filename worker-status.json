@@ -1,0 +1,6 @@
+{
+  "state": "offline",
+  "detail": "Colab worker has not been started.",
+  "updated_at": "2026-12-14T07:31:24.975Z",
+  "worker": "colab-ace-step-1.5"
+}
