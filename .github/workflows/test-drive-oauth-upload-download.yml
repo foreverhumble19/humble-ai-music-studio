@@ -1,0 +1,96 @@
+name: Test Google Drive OAuth Upload and Download
+
+on:
+  workflow_dispatch:
+
+jobs:
+  drive-oauth-roundtrip:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Test personal Google Drive access
+        env:
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          GOOGLE_REFRESH_TOKEN: ${{ secrets.GOOGLE_REFRESH_TOKEN }}
+          GOOGLE_MUSIC_FOLDER_ID: "14W6p7zwCowSuHeFpn1SVZj2c_AXjT1vQ"
+        run: |
+          python - <<'PY'
+          import os
+          import requests
+
+          token_response = requests.post(
+              "https://oauth2.googleapis.com/token",
+              data={
+                  "client_id": os.environ["GOOGLE_CLIENT_ID"],
+                  "client_secret": os.environ["GOOGLE_CLIENT_SECRET"],
+                  "refresh_token": os.environ["GOOGLE_REFRESH_TOKEN"],
+                  "grant_type": "refresh_token",
+              },
+              timeout=30,
+          )
+          if not token_response.ok:
+              raise RuntimeError(
+                  f"OAuth refresh failed (HTTP {token_response.status_code}). "
+                  "Check that the three OAuth secrets are correct and the refresh token is valid."
+              )
+          access_token = token_response.json()["access_token"]
+          headers = {"Authorization": f"Bearer {access_token}"}
+          folder_id = os.environ["GOOGLE_MUSIC_FOLDER_ID"]
+          payload = b"Humble AI Music Studio personal Drive OAuth test.\n"
+          created_id = None
+
+          try:
+              metadata = {
+                  "name": "humble-music-oauth-test.txt",
+                  "mimeType": "text/plain",
+                  "parents": [folder_id],
+              }
+              upload = requests.post(
+                  "https://www.googleapis.com/upload/drive/v3/files",
+                  headers=headers,
+                  params={"uploadType": "multipart", "fields": "id,name"},
+                  files={
+                      "metadata": (None, __import__("json").dumps(metadata), "application/json; charset=UTF-8"),
+                      "file": ("humble-music-oauth-test.txt", payload, "text/plain"),
+                  },
+                  timeout=60,
+              )
+              if not upload.ok:
+                  raise RuntimeError(
+                      f"Drive upload failed (HTTP {upload.status_code}): {upload.text[:1200]}"
+                  )
+              created_id = upload.json()["id"]
+              print("UPLOAD_OK: temporary test file created in your My Drive folder.")
+
+              download = requests.get(
+                  f"https://www.googleapis.com/drive/v3/files/{created_id}",
+                  headers=headers,
+                  params={"alt": "media"},
+                  timeout=60,
+              )
+              if not download.ok:
+                  raise RuntimeError(
+                      f"Drive download failed (HTTP {download.status_code}): {download.text[:1200]}"
+                  )
+              if download.content != payload:
+                  raise RuntimeError("Downloaded content did not match the uploaded test file.")
+              print("DOWNLOAD_OK: downloaded content matches the uploaded content.")
+          finally:
+              if created_id:
+                  deleted = requests.delete(
+                      f"https://www.googleapis.com/drive/v3/files/{created_id}",
+                      headers=headers,
+                      timeout=30,
+                  )
+                  if not deleted.ok:
+                      raise RuntimeError(
+                          f"Test file uploaded and verified, but cleanup failed (HTTP {deleted.status_code}). "
+                          f"Delete only the test file with ID {created_id} from your Drive."
+                      )
+                  print("CLEANUP_OK: temporary test file deleted.")
+          PY
