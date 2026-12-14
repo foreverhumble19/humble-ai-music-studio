@@ -116,7 +116,8 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 </div>
 <div class="col">
 <section class="panel page" data-pages="home library"><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
-<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This is a local project list, not your Google Drive library. Your generated MP3 files remain in Google Drive.</p></section>
+<section class="panel page" data-pages="home library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><h2>☁ Generated Songs — Google Drive</h2><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Connecting to your GitHub song records…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul><p class="muted" style="font-size:12px;margin-top:10px">Songs remain private in your Google Drive. Open a song in Drive using the same Google account that owns the files.</p></section>
+<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs above are synced from your GitHub project records and open from your private Google Drive.</p></section>
 <section class="panel page" data-pages="home library" id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
 <section class="panel" id="composition-panel" hidden><h2>♫ Leo — Composition Preparation</h2><p class="muted">Leo prepares your approved lyrics and music settings for ACE-Step.</p><div id="composition-content"><p class="empty">Select an approved song to begin.</p></div></section>
 </div>
@@ -140,6 +141,7 @@ function lyricsStatus(p){return p.lyricsStatus||"Waiting for review";}
 function render(){renderProjects();renderActivity();renderEmployees();renderReview();renderComposition();$("project-count").textContent=state.projects.length+" projects saved in this browser.";}
 function renderProjects(){
  const query=$("search").value.toLowerCase().trim();
+ renderCloudLibrary(query);
  const list=state.projects.filter(p=>((p.title||"")+" "+(p.genre||"")+" "+(p.mood||"")+" "+(p.lyrics||"")+" "+lyricsModeName(p.lyricsMode)).toLowerCase().includes(query));
  if(!list.length){$("songs").innerHTML='<li class="empty">No projects found. Prepare a song to begin.</li>';return;}
  $("songs").innerHTML=list.map(p=>`<li class="song"><div><div class="song-title">${escapeHTML(p.title)}</div><div class="song-info">${escapeHTML(p.genre)} • ${escapeHTML(p.vocal)} • ${escapeHTML(p.duration)}<br>${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(lyricsStatus(p))}</div></div><div class="song-actions"><button class="btn" data-review="${escapeHTML(p.id)}">Review</button><button class="btn" data-copy="${escapeHTML(p.id)}">Copy</button><button class="btn" data-delete="${escapeHTML(p.id)}">Delete</button></div></li>`).join("");
@@ -202,6 +204,46 @@ $("songs").addEventListener("click",function(e){
  if(copyButton){const p=state.projects.find(x=>x.id===copyButton.dataset.copy);if(p)copyText(projectText(p));}
  if(deleteButton){const id=deleteButton.dataset.delete;if(!confirm("Delete this project from the browser library?"))return;state.projects=state.projects.filter(p=>p.id!==id);if(state.activeReviewId===id)state.activeReviewId=null;addActivity("Project deleted from browser library");save();render();}
 });
+const CLOUD_REPO="foreverhumble19/humble-ai-music-studio";
+let cloudSongs=[];
+function renderCloudLibrary(query){
+ const list=$("cloud-songs");if(!list)return;
+ const q=(query||"").toLowerCase();
+ const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file].join(" ").toLowerCase().includes(q));
+ if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
+ list.innerHTML=items.map(p=>{
+  const driveUrl="https://drive.google.com/drive/u/0/search?q="+encodeURIComponent(p.audio_file||p.title);
+  const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
+  return '<li class="song"><div><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div></div><div class="song-actions"><a class="btn" style="text-decoration:none" href="'+driveUrl+'" target="_blank" rel="noopener">Open in Drive ↗</a></div></li>';
+ }).join("");
+}
+async function refreshCloudLibrary(){
+ const status=$("cloud-library-status"),list=$("cloud-songs");
+ if(!status||!list)return;
+ status.textContent="Syncing generated songs from GitHub…";
+ try{
+  const api="https://api.github.com/repos/"+CLOUD_REPO+"/contents/projects?ref=main";
+  const response=await fetch(api,{headers:{"Accept":"application/vnd.github+json"},cache:"no-store"});
+  if(!response.ok)throw new Error("GitHub returned "+response.status);
+  const dirs=(await response.json()).filter(x=>x.type==="dir");
+  const records=await Promise.all(dirs.map(async dir=>{
+   try{
+    const url="https://raw.githubusercontent.com/"+CLOUD_REPO+"/main/projects/"+encodeURIComponent(dir.name)+"/metadata.json";
+    const res=await fetch(url,{cache:"no-store"});if(!res.ok)return null;
+    const meta=await res.json();
+    if(meta.status!=="Generated"||!meta.audio_file)return null;
+    return {id:dir.name,title:meta.song_title||dir.name,genre:meta.genre||"",vocal:meta.vocal||"",status:meta.status,audio_file:meta.audio_file,generated_at:meta.generated_at||""};
+   }catch(_){return null;}
+  }));
+  cloudSongs=records.filter(Boolean).sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
+  renderCloudLibrary($("search").value);
+  status.textContent=cloudSongs.length+" generated song"+(cloudSongs.length===1?"":"s")+" synced from GitHub. Last checked "+new Date().toLocaleTimeString()+".";
+ }catch(error){
+  status.textContent="Could not sync generated songs: "+error.message+". Your songs are still safe in Google Drive.";
+  if(!cloudSongs.length)list.innerHTML='<li class="empty">Library sync unavailable. Try Refresh again.</li>';
+ }
+}
+$("refresh-library").addEventListener("click",refreshCloudLibrary);
 $("search").addEventListener("input",renderProjects);
 $("settings-form").addEventListener("submit",function(e){e.preventDefault();const repo=$("repo").value.trim();if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$("settings-error").textContent="Enter your repository as owner/repository.";return;}$("settings-error").textContent="";state.repo=repo;save();alert("Settings saved!");});
 async function refreshWorkerStatus(){
@@ -219,6 +261,7 @@ async function refreshWorkerStatus(){
 $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
+refreshCloudLibrary();
 function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home"&&current!=="studio";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
