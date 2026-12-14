@@ -150,16 +150,28 @@ def main():
                 path, sha, metadata = projects[0]
                 project_id = metadata.get("project_id", Path(path).parent.name)
                 update_status("busy", f"Generating {metadata.get('song_title', project_id)}")
+                metadata["status"] = "Processing"
+                metadata["generation_started_at"] = datetime.now(timezone.utc).isoformat()
+                processing_commit = write_file(path, json.dumps(metadata, indent=2, ensure_ascii=False),
+                                               f"Claim generation job: {project_id}", sha)
                 try:
-                    generate_one(path, sha, metadata)
+                    generate_one(path, processing_commit["content"]["sha"], metadata)
                     update_status("online", f"Completed {project_id}; checking for more approved songs.")
                 except Exception as exc:
                     print(f"Generation failed for {project_id}: {type(exc).__name__}: {exc}")
+                    metadata["status"] = "Generation failed"
+                    metadata["generation_error"] = f"{type(exc).__name__}: {exc}"[:1500]
+                    metadata["generation_failed_at"] = datetime.now(timezone.utc).isoformat()
+                    try:
+                        latest, latest_sha = read_file(path)
+                        write_file(path, json.dumps(metadata, indent=2, ensure_ascii=False),
+                                   f"Mark generation failed: {project_id}", latest_sha)
+                    except Exception as save_exc:
+                        print(f"Could not save failure status: {save_exc}")
                     update_status("error", f"{project_id}: {type(exc).__name__}: {exc}")
                     time.sleep(POLL_SECONDS)
-                    update_status("online", "Returned to queue polling after an error.")
+                    update_status("online", "Returned to queue polling. Failed jobs require manual re-approval.")
             else:
-                update_status("online", "No approved songs waiting.")
                 time.sleep(POLL_SECONDS)
         except KeyboardInterrupt:
             update_status("offline", "Worker stopped by user.")
