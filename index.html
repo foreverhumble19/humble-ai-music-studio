@@ -116,8 +116,8 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 </div>
 <div class="col">
 <section class="panel page" data-pages="home library"><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
-<section class="panel page" data-pages="home library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><h2>☁ Generated Songs — Google Drive</h2><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Connecting to your GitHub song records…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul><p class="muted" style="font-size:12px;margin-top:10px">Songs remain private in your Google Drive. Open a song in Drive using the same Google account that owns the files.</p></section>
-<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs above are synced from your GitHub project records and open from your private Google Drive.</p></section>
+<section class="panel page" data-pages="home library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><h2>♫ Generated Songs</h2><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Loading your generated songs…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul></section>
+<section class="panel page" data-pages="home library"><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs are listed separately and can be downloaded here.</p></section>
 <section class="panel page" data-pages="home library" id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
 <section class="panel" id="composition-panel" hidden><h2>♫ Leo — Composition Preparation</h2><p class="muted">Leo prepares your approved lyrics and music settings for ACE-Step.</p><div id="composition-content"><p class="empty">Select an approved song to begin.</p></div></section>
 </div>
@@ -212,9 +212,11 @@ function renderCloudLibrary(query){
  const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file].join(" ").toLowerCase().includes(q));
  if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
  list.innerHTML=items.map(p=>{
-  const driveUrl="https://drive.google.com/drive/u/0/search?q="+encodeURIComponent(p.audio_file||p.title);
   const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
-  return '<li class="song"><div><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div></div><div class="song-actions"><a class="btn" style="text-decoration:none" href="'+driveUrl+'" target="_blank" rel="noopener">Open in Drive ↗</a></div></li>';
+  const action=p.audio_url
+   ? '<a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
+   : '<span class="song-info">Download is being prepared for this song.</span>';
+  return '<li class="song"><div><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div></div><div class="song-actions">'+action+'</div></li>';
  }).join("");
 }
 async function refreshCloudLibrary(){
@@ -232,14 +234,14 @@ async function refreshCloudLibrary(){
     const res=await fetch(url,{cache:"no-store"});if(!res.ok)return null;
     const meta=await res.json();
     if(meta.status!=="Generated"||!meta.audio_file)return null;
-    return {id:dir.name,title:meta.song_title||dir.name,genre:meta.genre||"",vocal:meta.vocal||"",status:meta.status,audio_file:meta.audio_file,generated_at:meta.generated_at||""};
+    return {id:dir.name,title:meta.song_title||dir.name,genre:meta.genre||"",vocal:meta.vocal||"",status:meta.status,audio_file:meta.audio_file,audio_url:meta.audio_url||"",generated_at:meta.generated_at||""};
    }catch(_){return null;}
   }));
   cloudSongs=records.filter(Boolean).sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
   renderCloudLibrary($("search").value);
   status.textContent=cloudSongs.length+" generated song"+(cloudSongs.length===1?"":"s")+" synced from GitHub. Last checked "+new Date().toLocaleTimeString()+".";
  }catch(error){
-  status.textContent="Could not sync generated songs: "+error.message+". Your songs are still safe in Google Drive.";
+  status.textContent="Could not sync generated songs: "+error.message+". Please try Refresh again.";
   if(!cloudSongs.length)list.innerHTML='<li class="empty">Library sync unavailable. Try Refresh again.</li>';
  }
 }
