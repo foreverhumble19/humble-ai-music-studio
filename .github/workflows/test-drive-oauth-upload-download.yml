@@ -37,9 +37,16 @@ jobs:
               timeout=30,
           )
           if not token_response.ok:
+              try:
+                  details = token_response.json()
+              except ValueError:
+                  details = {}
+              error_code = details.get("error", "unknown_error")
+              error_description = details.get("error_description", "No description returned")
               raise RuntimeError(
-                  f"OAuth refresh failed (HTTP {token_response.status_code}). "
-                  "Check that the three OAuth secrets are correct and the refresh token is valid."
+                  f"OAuth refresh failed (HTTP {token_response.status_code}; "
+                  f"{error_code}: {error_description}). "
+                  "No credential values are displayed."
               )
           access_token = token_response.json()["access_token"]
           headers = {"Authorization": f"Bearer {access_token}"}
