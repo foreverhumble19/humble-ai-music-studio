@@ -1,0 +1,15 @@
+name = "humble-music-queue"
+main = "worker.js"
+compatibility_date = "2026-12-14"
+
+[vars]
+HUMBLE_SITE_ORIGIN = "https://foreverhumble19.github.io"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "humble-music-queue"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[r2_buckets]]
+binding = "AUDIO_BUCKET"
+bucket_name = "humble-music-audio"
