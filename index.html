@@ -106,7 +106,7 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 <div class="review-status" id="worker-status"><strong>Checking worker…</strong></div>
 <p class="muted" id="worker-detail" style="font-size:12px">Worker status is read from GitHub.</p>
 <div class="row" style="margin-top:12px">
-<a class="primary" style="text-decoration:none;display:inline-block;text-align:center" id="start-worker" href="https://colab.research.google.com/github/foreverhumble19/humble-ai-music-studio/blob/feature/colab-worker-integration/colab/Humble_Music_Studio_Worker.ipynb" target="_blank" rel="noopener">▶ Start Colab Worker</a>
+<a class="primary" style="text-decoration:none;display:inline-block;text-align:center" id="start-worker" href="https://colab.research.google.com/github/foreverhumble19/humble-ai-music-studio/blob/main/colab/Humble_Music_Studio_Worker.ipynb" target="_blank" rel="noopener">▶ Start Colab Worker</a>
 <button class="btn" id="refresh-worker" type="button">Refresh status</button>
 </div>
 <p class="review-note">Colab still requires you to connect the runtime and run the notebook. Keep it open while jobs are processing.</p>
@@ -207,7 +207,7 @@ $("settings-form").addEventListener("submit",function(e){e.preventDefault();cons
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  try{
-  const response=await fetch("https://raw.githubusercontent.com/foreverhumble19/humble-ai-music-studio/feature/colab-worker-integration/worker-status.json?t="+Date.now(),{cache:"no-store"});
+  const response=await fetch("https://raw.githubusercontent.com/foreverhumble19/humble-ai-music-studio/main/worker-status.json?t="+Date.now(),{cache:"no-store"});
   if(!response.ok)throw new Error("GitHub status unavailable");
   const data=await response.json();
   const labels={online:"Worker online",busy:"Generating music",offline:"Worker offline",error:"Worker error"};
