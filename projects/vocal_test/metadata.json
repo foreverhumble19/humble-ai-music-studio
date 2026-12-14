@@ -7,7 +7,11 @@
   "duration": "Short",
   "mood": "Emotional and catchy",
   "approval_required": "lyrics",
-  "status": "Approved for generation",
-  "audio_file": null,
-  "created_by": "Humble Music Employees"
+  "status": "Generated",
+  "audio_file": "Vocal_Test_vocal_test.mp3",
+  "created_by": "Humble Music Employees",
+  "audio_drive_folder": "Songs",
+  "generated_at": "2026-12-14T10:44:32+00:00",
+  "generation_model": "acestep-v15-turbo (Colab T4)",
+  "generation_duration_target_seconds": 60
 }
