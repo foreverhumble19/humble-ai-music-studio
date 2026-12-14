@@ -12,6 +12,9 @@ jobs:
         with:
           python-version: "3.11"
 
+      - name: Install requests
+        run: python -m pip install --quiet requests
+
       - name: Test personal Google Drive access
         env:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
