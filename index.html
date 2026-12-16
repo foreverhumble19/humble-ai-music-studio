@@ -220,7 +220,8 @@ function renderEmployees(){
  $("alex-status").textContent=p?"Planning: "+p.title:"Waiting for a song idea";
  $("mia-status").textContent=p?lyricsModeName(p.lyricsMode)+" — "+lyricsStatus(p):"Waiting for a project";
  $("leo-status").textContent=!p?"Waiting for a project":p.compositionPackage?"Composition package prepared":p.lyricsApproved===true?"Lyrics approved — ready for composition":"Waiting for approved lyrics";
- $("sofia-status").textContent=p?"Waiting for production connection":"Waiting for a project";
+ const latestProduction=cloudSongs[0];
+ $("sofia-status").textContent=latestProduction?"Production complete: "+latestProduction.title:p?"Waiting for production connection":"Waiting for a project";
 }
 function renderReview(){
  const box=$("review-content");const p=state.projects.find(x=>x.id===state.activeReviewId);
@@ -337,6 +338,7 @@ async function refreshCloudLibrary(){
    }catch(_){return null;}
   }));
   cloudSongs=records.filter(Boolean).sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
+  renderEmployees();
   save();
   renderCloudLibrary($("search").value);
   status.textContent=cloudSongs.length+" completed song"+(cloudSongs.length===1?"":"s")+" synced from Cloudflare. Last checked "+new Date().toLocaleTimeString()+".";
