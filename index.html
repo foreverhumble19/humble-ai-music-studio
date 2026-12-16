@@ -52,6 +52,24 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 @media(max-width:650px){body{padding:12px}.team{grid-template-columns:1fr 1fr}.grid{grid-template-columns:1fr}header{align-items:flex-start}nav{width:100%}nav a{flex:1;text-align:center;padding:8px 5px;font-size:13px}.two{grid-template-columns:1fr 1fr}.kv div{grid-template-columns:75px 1fr auto}.avatar{height:180px}}
 @media(prefers-reduced-motion:no-preference){.dot{animation:pulse 2s infinite}@keyframes pulse{50%{opacity:.35}}}
 
+
+/* Homepage employee office and compact live worker status */
+.worker-strip{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:14px 18px;margin:0 0 22px;background:linear-gradient(100deg,#10291e,#0c1c15);border-color:#315b40}
+.worker-strip h2{font-size:14px;margin:0 0 3px;letter-spacing:.2px}
+.worker-strip>p.muted{font-size:12px;margin:0}
+.worker-strip .review-status{margin:0;padding:8px 12px;min-width:150px;text-align:center;border:1px solid #28583d}
+.worker-strip #worker-detail{margin:0;font-size:11px!important;flex:1}
+.worker-strip .row{margin:0!important}
+.team{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin:0 auto 26px;max-width:1120px}
+.employee{padding:14px 12px 16px;background:linear-gradient(180deg,#10251a,#0b1912);border-color:#254936;transition:transform .2s ease,border-color .2s ease}
+.employee:hover{transform:translateY(-3px);border-color:#58b981}
+.avatar{height:260px;margin-bottom:8px}
+.avatar img{max-width:100%;object-fit:contain}
+.employee h3{font-size:18px;letter-spacing:.2px}
+.employee .role{font-size:11px;letter-spacing:.7px;text-transform:uppercase}
+.employee .work{background:#091710;border:1px solid #1c3929;font-size:11px}
+@media(max-width:700px){.worker-strip{align-items:flex-start;flex-wrap:wrap}.worker-strip #worker-detail{flex-basis:100%}.team{gap:10px}.avatar{height:190px}}
+
 /* Clean public-facing studio refresh */
 body{padding:0;background:#07110e;color:#f1f8f4;font-family:Inter,"Segoe UI",system-ui,sans-serif}
 .wrap{max-width:1120px;padding:0 28px}
@@ -102,13 +120,12 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
   <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Approval</a><a href="#library" data-page="library">My Music</a></nav>
   <div class="status"><span class="dot"></span>Music studio</div>
 </header>
-<section class="panel" id="gpu-worker" style="margin:0 0 18px">
+<section class="panel worker-strip" id="gpu-worker">
 <h2>☁ ACE-Step GPU Worker</h2>
-<p class="muted">Start the Colab T4 worker to process GitHub-approved songs.</p>
+<p class="muted">Live connection to your music-generation worker.</p>
 <div class="review-status" id="worker-status"><strong>Checking worker…</strong></div>
-<p class="muted" id="worker-detail" style="font-size:12px">Worker status is read live from Cloudflare.</p>
+<p class="muted" id="worker-detail" style="font-size:12px">Live status from Cloudflare</p>
 <div class="row" style="margin-top:12px">
-<a class="primary" style="text-decoration:none;display:inline-block;text-align:center" id="start-worker" href="https://colab.research.google.com/github/foreverhumble19/humble-ai-music-studio/blob/main/colab/Claude_Music_Studio_Worker.ipynb" target="_blank" rel="noopener">▶ Start Colab Worker</a>
 <button class="btn" id="refresh-worker" type="button">Refresh status</button>
 </div>
 <p class="review-note">Colab still requires you to connect the runtime and run the notebook. Keep it open while jobs are processing.</p>
