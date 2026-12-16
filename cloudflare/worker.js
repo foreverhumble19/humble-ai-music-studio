@@ -25,7 +25,7 @@ function randomToken() {
   return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function ownerJob(request, env, id) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i,"");
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) return null;
   const hash = await sha256(token);
   return env.DB.prepare("SELECT * FROM jobs WHERE id=? AND owner_token_hash=?").bind(id,hash).first();
@@ -74,7 +74,7 @@ async function handle(request,env) {
     return response({job_id:id,access_token:token,status:"awaiting_approval"},201,headers);
   }
 
-  const publicMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]+)(\\/approve|\\/audio)?$/i);
+  const publicMatch=path.match(/^\/api\/jobs\/([0-9a-f-]+)(\/approve|\/audio)?$/i);
   if(publicMatch) {
     const id=publicMatch[1], action=publicMatch[2]||"";
     const job=await ownerJob(request,env,id);
@@ -111,7 +111,7 @@ async function handle(request,env) {
       return response({job:{id:job.id,title:job.title,idea:job.idea,genre:job.genre,mood:job.mood,vocal:job.vocal,
         duration:job.duration,bpm:job.bpm,lyrics:job.lyrics,lyrics_language:job.lyrics_language}},200,headers);
     }
-    const audioMatch=path.match(/^\\/internal\\/jobs\\/([0-9a-f-]+)\\/audio$/i);
+    const audioMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/audio$/i);
     if(audioMatch && request.method==="PUT") {
       const id=audioMatch[1], job=await env.DB.prepare("SELECT * FROM jobs WHERE id=?").bind(id).first();
       if(!job || job.status!=="processing") return response({error:"Job is not currently processing."},409,headers);
@@ -125,7 +125,7 @@ async function handle(request,env) {
         .bind(fileId,filename,now,now,id).run();
       return response({job_id:id,status:"generated",generated_at:now,audio_url:driveDownloadUrl(fileId)},200,headers);
     }
-    const failMatch=path.match(/^\\/internal\\/jobs\\/([0-9a-f-]+)\\/fail$/i);
+    const failMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/fail$/i);
     if(failMatch && request.method==="POST") {
       let body={};try{body=await request.json();}catch{}
       const now=new Date().toISOString();
