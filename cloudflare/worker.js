@@ -25,7 +25,7 @@ function randomToken() {
   return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
 async function ownerJob(request, env, id) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i,"");
   if (!token) return null;
   const hash = await sha256(token);
   return env.DB.prepare("SELECT * FROM jobs WHERE id=? AND owner_token_hash=?").bind(id,hash).first();
@@ -34,49 +34,8 @@ function validText(v,max) { return typeof v==="string" && v.trim().length>0 && v
 function internal(request,env) {
   return !!env.WORKER_TOKEN && request.headers.get("X-Worker-Token")===env.WORKER_TOKEN;
 }
-function b64url(value) {
-  const bytes = typeof value === "string" ? new TextEncoder().encode(value) : value;
-  let binary = "";
-  for (const byte of bytes) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");
-}
-let googleTokenCache = null;
-async function googleAccessToken(env) {
-  if (googleTokenCache && googleTokenCache.expires > Date.now()+60000) return googleTokenCache.token;
-  if (!env.GOOGLE_SERVICE_ACCOUNT_JSON) throw new Error("GOOGLE_SERVICE_ACCOUNT_JSON secret is not configured.");
-  const account = JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);
-  const now = Math.floor(Date.now()/1000);
-  const header = b64url(JSON.stringify({alg:"RS256",typ:"JWT"}));
-  const claim = b64url(JSON.stringify({iss:account.client_email,scope:"https://www.googleapis.com/auth/drive",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600}));
-  const unsigned = header+"."+claim;
-  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\\s/g,"");
-  const binary = Uint8Array.from(atob(pem), c=>c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("pkcs8",binary,{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
-  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5",key,new TextEncoder().encode(unsigned));
-  const assertion = unsigned+"."+b64url(new Uint8Array(signature));
-  const form = new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion});
-  const tokenResponse = await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
-  if (!tokenResponse.ok) throw new Error("Google token exchange failed: HTTP "+tokenResponse.status);
-  const tokenData = await tokenResponse.json();
-  googleTokenCache = {token:tokenData.access_token,expires:Date.now()+Number(tokenData.expires_in||3600)*1000};
-  return googleTokenCache.token;
-}
-async function driveUpload(env, id, filename, body) {
-  if (!env.DRIVE_FOLDER_ID) throw new Error("DRIVE_FOLDER_ID variable is not configured.");
-  const token = await googleAccessToken(env);
-  const file = new File([body],filename,{type:"audio/mpeg"});
-  const form = new FormData();
-  form.append("metadata",new Blob([JSON.stringify({name:filename,mimeType:"audio/mpeg",parents:[env.DRIVE_FOLDER_ID]})],{type:"application/json"}));
-  form.append("file",file);
-  const result = await fetch("https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,mimeType",{method:"POST",headers:{Authorization:"Bearer "+token},body:form});
-  if (!result.ok) throw new Error("Google Drive upload failed: HTTP "+result.status+" "+(await result.text()).slice(0,500));
-  return await result.json();
-}
-async function driveDownload(env, fileId) {
-  const token = await googleAccessToken(env);
-  const result = await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
-  if (!result.ok) throw new Error("Google Drive download failed: HTTP "+result.status);
-  return result;
+function driveDownloadUrl(fileId) {
+  return "https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId);
 }
 async function handle(request,env) {
   const headers=cors(request,env);
@@ -84,6 +43,14 @@ async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   const url=new URL(request.url), path=url.pathname;
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
+
+  if(path==="/api/worker/status" && request.method==="GET") {
+    const row=await env.DB.prepare("SELECT state,detail,updated_at FROM worker_status WHERE id=1").first();
+    if(!row) return response({state:"offline",detail:"Colab worker has not connected yet."},200,headers);
+    const age=Date.now()-new Date(row.updated_at).getTime();
+    if(!Number.isFinite(age)||age>120000) return response({state:"offline",detail:"No recent heartbeat from the Colab worker.",updated_at:row.updated_at},200,headers);
+    return response(row,200,headers);
+  }
 
   if(path==="/api/jobs" && request.method==="POST") {
     let body; try { body=await request.json(); } catch { return response({error:"Invalid JSON"},400,headers); }
@@ -107,7 +74,7 @@ async function handle(request,env) {
     return response({job_id:id,access_token:token,status:"awaiting_approval"},201,headers);
   }
 
-  const publicMatch=path.match(/^\/api\/jobs\/([0-9a-f-]+)(\/approve|\/audio)?$/i);
+  const publicMatch=path.match(/^\\/api\\/jobs\\/([0-9a-f-]+)(\\/approve|\\/audio)?$/i);
   if(publicMatch) {
     const id=publicMatch[1], action=publicMatch[2]||"";
     const job=await ownerJob(request,env,id);
@@ -119,18 +86,14 @@ async function handle(request,env) {
       return response({job_id:id,status:"approved",message:"Lyrics approved. Added to the production queue."},200,headers);
     }
     if(action==="/audio" && request.method==="GET") {
-      if(job.status!=="generated" || !job.drive_file_id) return response({error:"Audio is not ready yet.",status:job.status},409,headers);
-      try {
-        const file = await driveDownload(env,job.drive_file_id);
-        return new Response(file.body,{headers:{...headers,"content-type":"audio/mpeg",
-          "content-disposition":`attachment; filename="${job.audio_filename||"song.mp3"}"`,"cache-control":"private, no-store"}});
-      } catch (error) {
-        return response({error:"Audio file is temporarily unavailable.",detail:String(error.message||error)},502,headers);
-      }
+      if(job.status!=="generated" || !job.audio_key) return response({error:"Audio is not ready yet.",status:job.status},409,headers);
+      return Response.redirect(driveDownloadUrl(job.audio_key),302);
     }
     if(request.method==="GET") {
+      const audioUrl=job.status==="generated"&&job.audio_key?driveDownloadUrl(job.audio_key):null;
       return response({job_id:id,title:job.title,status:job.status,lyrics_approved:!!job.lyrics_approved,
         created_at:job.created_at,updated_at:job.updated_at,generated_at:job.generated_at,
+        audio_url:audioUrl,audio_filename:job.audio_filename||null,
         error:job.status==="failed"?job.error:null},200,headers);
     }
   }
@@ -148,25 +111,21 @@ async function handle(request,env) {
       return response({job:{id:job.id,title:job.title,idea:job.idea,genre:job.genre,mood:job.mood,vocal:job.vocal,
         duration:job.duration,bpm:job.bpm,lyrics:job.lyrics,lyrics_language:job.lyrics_language}},200,headers);
     }
-    const audioMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/audio$/i);
+    const audioMatch=path.match(/^\\/internal\\/jobs\\/([0-9a-f-]+)\\/audio$/i);
     if(audioMatch && request.method==="PUT") {
       const id=audioMatch[1], job=await env.DB.prepare("SELECT * FROM jobs WHERE id=?").bind(id).first();
       if(!job || job.status!=="processing") return response({error:"Job is not currently processing."},409,headers);
-      const type=request.headers.get("Content-Type")||"";
-      if(!type.includes("audio/mpeg")) return response({error:"Expected audio/mpeg."},415,headers);
-      const length = Number(request.headers.get("Content-Length")||0);
-      if (length > 50*1024*1024) return response({error:"MP3 exceeds the 50 MB upload limit."},413,headers);
-      const filename = `${job.title.replace(/[^a-z0-9_-]+/gi,"_")}.mp3`;
-      const bytes = await request.arrayBuffer();
-      if (!bytes.byteLength) return response({error:"Empty audio upload."},400,headers);
-      if (bytes.byteLength > 50*1024*1024) return response({error:"MP3 exceeds the 50 MB upload limit."},413,headers);
-      const driveFile = await driveUpload(env,id,filename,bytes);
+      let body;try{body=await request.json();}catch{return response({error:"Expected JSON metadata."},400,headers);}
+      const fileId=String(body.drive_file_id||"").trim();
+      const filename=String(body.audio_filename||"").trim().slice(0,180);
+      if(!/^[A-Za-z0-9_-]{10,}$/.test(fileId)) return response({error:"A valid Google Drive file ID is required."},400,headers);
+      if(!validText(filename,180)||!filename.toLowerCase().endsWith(".mp3")) return response({error:"A valid MP3 filename is required."},400,headers);
       const now=new Date().toISOString();
-      await env.DB.prepare("UPDATE jobs SET status='generated',drive_file_id=?,audio_filename=?,generated_at=?,updated_at=?,error=NULL WHERE id=?")
-        .bind(driveFile.id,filename,now,now,id).run();
-      return response({job_id:id,status:"generated",generated_at:now},200,headers);
+      await env.DB.prepare("UPDATE jobs SET status='generated',audio_key=?,audio_filename=?,generated_at=?,updated_at=?,error=NULL WHERE id=?")
+        .bind(fileId,filename,now,now,id).run();
+      return response({job_id:id,status:"generated",generated_at:now,audio_url:driveDownloadUrl(fileId)},200,headers);
     }
-    const failMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/fail$/i);
+    const failMatch=path.match(/^\\/internal\\/jobs\\/([0-9a-f-]+)\\/fail$/i);
     if(failMatch && request.method==="POST") {
       let body={};try{body=await request.json();}catch{}
       const now=new Date().toISOString();
