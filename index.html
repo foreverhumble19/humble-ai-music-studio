@@ -317,26 +317,31 @@ function renderCloudLibrary(query){
 async function refreshCloudLibrary(){
  const status=$("cloud-library-status"),list=$("cloud-songs");
  if(!status||!list)return;
- status.textContent="Syncing generated songs from GitHub…";
+ status.textContent="Checking completed songs from Cloudflare…";
  try{
-  const api="https://api.github.com/repos/"+CLOUD_REPO+"/contents/projects?ref=main";
-  const response=await fetch(api,{headers:{"Accept":"application/vnd.github+json"},cache:"no-store"});
-  if(!response.ok)throw new Error("GitHub returned "+response.status);
-  const dirs=(await response.json()).filter(x=>x.type==="dir");
-  const records=await Promise.all(dirs.map(async dir=>{
+  const linked=state.projects.filter(p=>p.queueJobId&&p.queueAccessToken);
+  const records=await Promise.all(linked.map(async p=>{
    try{
-    const url="https://raw.githubusercontent.com/"+CLOUD_REPO+"/main/projects/"+encodeURIComponent(dir.name)+"/metadata.json";
-    const res=await fetch(url,{cache:"no-store"});if(!res.ok)return null;
-    const meta=await res.json();
-    if(meta.status!=="Generated"||!meta.audio_file)return null;
-    return {id:dir.name,title:meta.song_title||dir.name,genre:meta.genre||"",vocal:meta.vocal||"",status:meta.status,audio_file:meta.audio_file,audio_url:meta.audio_url||"",generated_at:meta.generated_at||""};
+    const res=await fetch(QUEUE_API+"/api/jobs/"+encodeURIComponent(p.queueJobId),{
+     headers:{"Authorization":"Bearer "+p.queueAccessToken},cache:"no-store"
+    });
+    if(!res.ok)return null;
+    const job=await res.json();
+    p.queueStatus=job.status;
+    if(job.status!=="generated"||!job.audio_url)return null;
+    p.audioUrl=job.audio_url;p.audioFilename=job.audio_filename||"song.mp3";
+    p.generatedAt=job.generated_at||job.updated_at||"";
+    return {id:job.job_id,title:job.title||p.title,genre:p.genre||"",vocal:p.vocal||"",
+     status:"Generated",audio_file:p.audio_filename||"song.mp3",audio_url:job.audio_url,
+     generated_at:job.generated_at||job.updated_at||""};
    }catch(_){return null;}
   }));
   cloudSongs=records.filter(Boolean).sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
+  save();
   renderCloudLibrary($("search").value);
-  status.textContent=cloudSongs.length+" generated song"+(cloudSongs.length===1?"":"s")+" synced from GitHub. Last checked "+new Date().toLocaleTimeString()+".";
+  status.textContent=cloudSongs.length+" completed song"+(cloudSongs.length===1?"":"s")+" synced from Cloudflare. Last checked "+new Date().toLocaleTimeString()+".";
  }catch(error){
-  status.textContent="Could not sync generated songs: "+error.message+". Please try Refresh again.";
+  status.textContent="Could not sync completed songs: "+error.message+". Please try Refresh again.";
   if(!cloudSongs.length)list.innerHTML='<li class="empty">Library sync unavailable. Try Refresh again.</li>';
  }
 }
