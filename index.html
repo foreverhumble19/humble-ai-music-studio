@@ -159,10 +159,10 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 </div>
 <label>Mood<select id="mood"><option>Happy</option><option>Emotional</option><option>Powerful</option><option>Calm</option><option>Inspirational</option><option>Dramatic</option></select></label>
 <div class="lyrics-box">
-<h3>♫ Lyrics Creation — Mia</h3><p class="muted">Choose how you want your song lyrics prepared.</p>
-<label class="choice"><input type="radio" name="lyrics-mode" value="manual"><span><strong>1. Write My Own Lyrics</strong><small>Enter your own lyrics. Mia will preserve your words.</small></span></label>
-<label class="choice"><input type="radio" name="lyrics-mode" value="generate" checked><span><strong>2. Generate Lyrics for Me</strong><small>Mia will write original lyrics based on your song idea and settings.</small></span></label>
-<label class="choice"><input type="radio" name="lyrics-mode" value="improve"><span><strong>3. Help Me Improve My Lyrics</strong><small>Mia will improve your existing lyrics while keeping your original idea.</small></span></label>
+<h3>♫ Lyrics Creation — Mia</h3><p class="muted">For now, submit lyrics you wrote yourself. Mia’s automatic options will be added later.</p>
+<label class="choice"><input type="radio" name="lyrics-mode" value="manual" checked><span><strong>1. Write My Own Lyrics</strong><small>Available now — submit your lyrics for review and approval.</small></span></label>
+<label class="choice" style="opacity:.55;cursor:not-allowed"><input type="radio" name="lyrics-mode" value="generate" disabled><span><strong>2. Generate Lyrics for Me</strong><small>Coming soon — Mia’s automatic songwriting connection is not active yet.</small></span></label>
+<label class="choice" style="opacity:.55;cursor:not-allowed"><input type="radio" name="lyrics-mode" value="improve" disabled><span><strong>3. Help Me Improve My Lyrics</strong><small>Coming soon — Mia’s lyric-improvement connection is not active yet.</small></span></label>
 <label style="margin-top:14px">Lyrics language<select id="lyrics-language"><option>English</option><option>Filipino</option><option>English + Filipino</option></select></label>
 <label id="lyrics-input-label" style="margin-top:12px" hidden><span id="lyrics-input-title">Your existing lyrics</span><textarea id="lyrics" maxlength="12000" placeholder="Paste or write your lyrics here..."></textarea></label>
 <p class="muted" id="lyrics-help" style="font-size:12px">Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.</p>
@@ -197,6 +197,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 (function(){
 "use strict";
 const KEY="humble-music-studio-v2";
+const QUEUE_API="https://humble-music-queue.foreverhumble19.workers.dev";
 const $=id=>document.getElementById(id);
 let state={projects:[],activity:[],repo:"",activeReviewId:null};
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
@@ -248,14 +249,31 @@ function renderComposition(){
 }
 function projectText(p){return["project_id: "+p.id,"song_title: "+p.title,"idea: "+p.idea,"genre: "+p.genre,"vocal: "+p.vocal,"duration: "+p.duration,"bpm: "+p.bpm,"mood: "+p.mood,"lyrics_mode: "+lyricsModeName(p.lyricsMode),"lyrics_language: "+p.lyricsLanguage,"lyrics_status: "+lyricsStatus(p),"lyrics_approved: "+(p.lyricsApproved===true),"lyrics_request: "+p.lyricsRequest,"lyrics:\n"+(p.lyrics||""),"composition_status: "+(p.compositionStatus||"Not prepared"),"composition_package:\n"+(p.compositionPackage||"Not prepared")].join("\n");}
 async function copyText(text){try{await navigator.clipboard.writeText(text);alert("Copied to clipboard!");}catch(e){const box=document.createElement("textarea");box.value=text;document.body.appendChild(box);box.select();document.execCommand("copy");box.remove();alert("Copied!");}}
-function updateLyricsFields(){const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"generate";const showInput=mode==="manual"||mode==="improve";$("lyrics-input-label").hidden=!showInput;$("lyrics-input-title").textContent=mode==="improve"?"Existing lyrics to improve":"Your lyrics";$("lyrics-help").textContent={manual:"Your lyrics will be preserved exactly as entered. You can review and approve them before production.",generate:"Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.",improve:"Mia will be asked to improve your lyrics while preserving the original story and meaning."}[mode];}
+function updateLyricsFields(){const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"manual";$("lyrics-input-label").hidden=mode!=="manual";$("lyrics-input-title").textContent="Your lyrics";$("lyrics-help").textContent="Your lyrics will be sent to the approval queue. You can review them before approving production.";}
 document.querySelectorAll('input[name="lyrics-mode"]').forEach(radio=>radio.addEventListener("change",updateLyricsFields));
-$("song-form").addEventListener("submit",function(e){
- e.preventDefault();const title=$("title").value.trim(),bpm=Number($("bpm").value);const selected=document.querySelector('input[name="lyrics-mode"]:checked');const lyricsMode=selected?selected.value:"generate";const lyrics=$("lyrics").value.trim();
- if(!title){$("error").textContent="Please enter a song title.";return;}if(!Number.isInteger(bpm)||bpm<50||bpm>220){$("error").textContent="BPM must be between 50 and 220.";return;}if((lyricsMode==="manual"||lyricsMode==="improve")&&!lyrics){$("error").textContent="Please enter your lyrics first.";$("lyrics").focus();return;}
- $("error").textContent="";const id="song-"+Date.now();
- const p={id,title,idea:$("idea").value.trim(),genre:$("genre").value,vocal:$("vocal").value,duration:$("duration").value,bpm,mood:$("mood").value,lyricsMode,lyricsLanguage:$("lyrics-language").value,lyrics,lyricsApproved:false,lyricsStatus:lyricsMode==="manual"?"Awaiting your final review":"Waiting for Mia",lyricsRequest:lyricsMode==="generate"?"Write original lyrics using the song idea, genre, mood, and language.":lyricsMode==="improve"?"Improve the supplied lyrics while preserving the original meaning, story, and emotion.":"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
- state.projects.unshift(p);state.activeReviewId=p.id;addActivity("Song project prepared: "+title);addActivity("Lyrics option selected: "+lyricsModeName(lyricsMode));save();render();showResult(p);$("song-form").reset();$("bpm").value=120;updateLyricsFields();
+$("song-form").addEventListener("submit",async function(e){
+ e.preventDefault();
+ const button=this.querySelector('button[type="submit"]');
+ const title=$("title").value.trim(),bpm=Number($("bpm").value);
+ const selected=document.querySelector('input[name="lyrics-mode"]:checked');
+ const lyricsMode=selected?selected.value:"manual",lyrics=$("lyrics").value.trim();
+ const vocal=$("vocal").value;
+ if(lyricsMode!=="manual"){$("error").textContent="Only Write My Own Lyrics is available right now. Mia’s automatic options are coming later.";return;}
+ if(!title){$("error").textContent="Please enter a song title.";return;}
+ if(!Number.isInteger(bpm)||bpm<50||bpm>220){$("error").textContent="BPM must be between 50 and 220.";return;}
+ if(vocal!=="Instrumental"&&!lyrics){$("error").textContent="Please enter your lyrics first."; $("lyrics").focus();return;}
+ $("error").textContent="";
+ button.disabled=true;button.textContent="Sending to approval queue…";
+ try{
+  const payload={title,idea:$("idea").value.trim(),genre:$("genre").value,vocal,duration:$("duration").value,bpm,mood:$("mood").value,lyrics,lyrics_language:$("lyrics-language").value};
+  const response=await fetch(QUEUE_API+"/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(data.error||"Queue request failed (HTTP "+response.status+").");
+  const p={id:data.job_id,queueJobId:data.job_id,queueAccessToken:data.access_token,title,idea:payload.idea,genre:payload.genre,vocal,duration:payload.duration,bpm,mood:payload.mood,lyricsMode,lyricsLanguage:payload.lyrics_language,lyrics,lyricsApproved:false,lyricsStatus:"Waiting for your approval",queueStatus:data.status,lyricsRequest:"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
+  state.projects.unshift(p);state.activeReviewId=p.id;addActivity("Song request sent to approval queue: "+title);save();render();showResult(p);
+  $("song-form").reset();$("bpm").value=120;updateLyricsFields();
+ }catch(error){$("error").textContent="Could not submit your song: "+error.message;}
+ finally{button.disabled=false;button.textContent="Continue to lyrics review →";}
 });
 function showResult(p){
  const box=$("result");box.hidden=false;
