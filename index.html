@@ -62,7 +62,7 @@ nav{gap:5px}nav a{border:0;border-radius:9px;padding:9px 14px;color:#a8bdb1;font
 .status{font-size:12px;color:#91dcb0}.dot{width:7px;height:7px;box-shadow:none}
 main{display:block;min-height:68vh}.grid{display:block;max-width:760px;margin:0 auto}
 .grid>.col{display:contents}
-#gpu-worker,.steps,.activity-list{display:none!important}
+.steps,.activity-list{display:none!important}
 .panel{background:#0d1d16;border:1px solid #203d2e;border-radius:18px;padding:24px;box-shadow:none;margin:0 0 18px}
 .hero{min-height:310px;border:1px solid #244633;border-radius:22px;padding:42px 48px;margin:0 0 28px;background:radial-gradient(ellipse at 82% 40%,#194c35 0%,#10281d 34%,#0d1d16 75%);display:flex;align-items:center;justify-content:space-between;overflow:hidden;gap:30px}
 .hero-copy{max-width:560px}.eyebrow,.section-kicker{color:#72dca2;font-size:10px;font-weight:800;letter-spacing:2px;margin-bottom:12px}
@@ -146,7 +146,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 </div>
 <div class="col">
 <section class="panel page" data-pages="settings" hidden><h2>Production Pipeline</h2><div class="steps"><div class="step"><b>1</b>Idea</div><div class="step"><b>2</b>Lyrics</div><div class="step"><b>3</b>Music</div><div class="step"><b>4</b>Saved</div></div><p class="muted" style="margin-top:16px">Your lyrics must be reviewed and approved before music production.</p></section>
-<section class="panel page" data-pages="settings" hidden id="gpu-worker">
+<section class="panel page" data-pages="home settings" hidden id="gpu-worker">
 <h2>☁ ACE-Step GPU Worker</h2>
 <p class="muted">Start the Colab T4 worker to process GitHub-approved songs.</p>
 <div class="review-status" id="worker-status"><strong>Checking worker…</strong></div>
@@ -296,15 +296,21 @@ $("search").addEventListener("input",renderProjects);
 $("settings-form").addEventListener("submit",function(e){e.preventDefault();const repo=$("repo").value.trim();if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$("settings-error").textContent="Enter your repository as owner/repository.";return;}$("settings-error").textContent="";state.repo=repo;save();alert("Settings saved!");});
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
+ if(!status||!detail)return;
+ status.textContent="Checking live Cloudflare status…";
  try{
-  const response=await fetch("https://raw.githubusercontent.com/foreverhumble19/humble-ai-music-studio/main/worker-status.json?t="+Date.now(),{cache:"no-store"});
-  if(!response.ok)throw new Error("GitHub status unavailable");
+  const response=await fetch("https://humble-music-queue.foreverhumble19.workers.dev/api/worker/status?t="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("Queue API returned HTTP "+response.status);
   const data=await response.json();
   const labels={online:"Worker online",busy:"Generating music",offline:"Worker offline",error:"Worker error"};
   status.textContent=labels[data.state]||"Status unknown";
-  status.style.color=data.state==="online"?"var(--green)":data.state==="error"?"var(--red)":"var(--white)";
+  status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
   detail.textContent=(data.detail||"No details")+(data.updated_at?" • Updated "+new Date(data.updated_at).toLocaleString():"");
- }catch(error){status.textContent="Status unavailable";detail.textContent="Could not read worker-status.json from GitHub yet.";}
+ }catch(error){
+  status.textContent="Status unavailable";
+  status.style.color="var(--red)";
+  detail.textContent="Could not reach the Cloudflare queue API: "+error.message;
+ }
 }
 $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
