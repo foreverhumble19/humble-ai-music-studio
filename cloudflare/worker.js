@@ -101,6 +101,27 @@ async function handle(request,env) {
 
   if(path.startsWith("/internal/")) {
     if(!internal(request,env)) return response({error:"Unauthorized worker"},401,headers);
+    if(path==="/internal/test-job" && request.method==="POST") {
+      let body; try { body=await request.json(); } catch { return response({error:"Invalid JSON"},400,headers); }
+      const title=String(body.title||"").trim(), lyrics=String(body.lyrics||"").trim();
+      if(!validText(title,80)) return response({error:"Song title is required (max 80 characters)."},400,headers);
+      const vocal=String(body.vocal||"Female").slice(0,40);
+      const instrumental=vocal.toLowerCase()==="instrumental";
+      if(!instrumental && !validText(lyrics,12000)) return response({error:"Lyrics are required for a vocal test song."},400,headers);
+      if(instrumental && lyrics.length>12000) return response({error:"Lyrics field is too long."},400,headers);
+      const active=await env.DB.prepare("SELECT id,title FROM jobs WHERE id LIKE 'test-%' AND status IN ('approved','processing') LIMIT 1").first();
+      if(active) return response({error:"A private test song is already queued or processing: "+active.title,job_id:active.id},409,headers);
+      const id="test-"+crypto.randomUUID(), token=randomToken(), tokenHash=await sha256(token);
+      const now=new Date().toISOString();
+      await env.DB.prepare(`INSERT INTO jobs
+        (id,owner_token_hash,ip_hash,title,idea,genre,mood,vocal,duration,bpm,lyrics,lyrics_language,lyrics_approved,status,created_at,updated_at,approved_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,'approved',?,?,?)`)
+        .bind(id,tokenHash,"private-test",title,String(body.idea||"").slice(0,1500),
+          String(body.genre||"Pop").slice(0,80),String(body.mood||"Energetic").slice(0,80),vocal,
+          String(body.duration||"Standard").slice(0,20),Math.max(50,Math.min(220,Number(body.bpm)||120)),
+          lyrics,String(body.lyrics_language||"English").slice(0,30),now,now,now).run();
+      return response({job_id:id,title,status:"approved",message:"Private test song added to the production queue. It does not use the public daily request allowance."},201,headers);
+    }
     if(path==="/internal/jobs/next" && request.method==="GET") {
       const job=await env.DB.prepare(`SELECT * FROM jobs WHERE status='approved'
         OR (status='processing' AND julianday(updated_at) < julianday('now','-90 minutes'))
