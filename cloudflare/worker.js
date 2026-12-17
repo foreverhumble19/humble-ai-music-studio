@@ -147,7 +147,7 @@ async function handle(request,env) {
         .bind(fileId,filename,now,now,id).run();
       return response({job_id:id,status:"generated",generated_at:now,audio_url:driveDownloadUrl(fileId)},200,headers);
     }
-    const failMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/fail$/i);
+    const failMatch=path.match(/^\/internal\/jobs\/(test-[0-9a-f-]+|[0-9a-f-]+)\/fail$/i);
     if(failMatch && request.method==="POST") {
       let body={};try{body=await request.json();}catch{}
       const now=new Date().toISOString();
