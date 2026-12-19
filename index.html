@@ -172,7 +172,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="result" id="result" hidden></div>
 </section>
 <section class="panel page" data-pages="settings" hidden id="settings">
-<h2>⚙ Studio Settings</h2><form id="settings-form"><label>GitHub repository<input id="repo" placeholder="username/humble-ai-music-studio"></label><p class="muted">Enter your repository owner/name. This creates a shortcut to its Actions page.</p><button class="btn" type="submit">Save Settings</button></form><p class="error" id="settings-error"></p>
+<h2>⚙ Studio Settings</h2><p class="muted">Your music studio is connected to its GitHub project automatically. No repository setting is needed here.</p>
 </section>
 </div>
 <div class="col">
@@ -199,7 +199,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 const KEY="humble-music-studio-v2";
 const QUEUE_API="https://humble-music-queue.foreverhumble19.workers.dev";
 const $=id=>document.getElementById(id);
-let state={projects:[],activity:[],repo:"",activeReviewId:null};
+let state={projects:[],activity:[],activeReviewId:null};
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Browser storage is full. Please export or remove old projects.");}}
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -364,7 +364,7 @@ async function refreshCloudLibrary(){
 }
 $("refresh-library").addEventListener("click",refreshCloudLibrary);
 $("search").addEventListener("input",renderProjects);
-$("settings-form").addEventListener("submit",function(e){e.preventDefault();const repo=$("repo").value.trim();if(repo&&!/^[\w.-]+\/[\w.-]+$/.test(repo)){$("settings-error").textContent="Enter your repository as owner/repository.";return;}$("settings-error").textContent="";state.repo=repo;save();alert("Settings saved!");});
+
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
@@ -394,7 +394,7 @@ refreshCloudLibrary();
 function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=false;document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
-$("repo").value=state.repo||"";updateLyricsFields();render();showPage();
+updateLyricsFields();render();showPage();
 })();
 </script>
 </body>
