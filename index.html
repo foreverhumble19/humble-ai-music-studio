@@ -312,13 +312,16 @@ function renderComposition(){
 }
 function projectText(p){return["project_id: "+p.id,"song_title: "+p.title,"idea: "+p.idea,"genre: "+p.genre,"vocal: "+p.vocal,"duration: "+p.duration,"bpm: "+p.bpm,"mood: "+p.mood,"lyrics_mode: "+lyricsModeName(p.lyricsMode),"lyrics_language: "+p.lyricsLanguage,"lyrics_status: "+lyricsStatus(p),"lyrics_approved: "+(p.lyricsApproved===true),"lyrics_request: "+p.lyricsRequest,"lyrics:\n"+(p.lyrics||""),"composition_status: "+(p.compositionStatus||"Not prepared"),"composition_package:\n"+(p.compositionPackage||"Not prepared")].join("\n");}
 async function copyText(text){try{await navigator.clipboard.writeText(text);alert("Copied to clipboard!");}catch(e){const box=document.createElement("textarea");box.value=text;document.body.appendChild(box);box.select();document.execCommand("copy");box.remove();alert("Copied!");}}
+let miaGenerationInProgress=false;
+let showMiaLyrics=false;
 function updateLyricsFields(){
  const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"manual";
- $("lyrics-input-label").hidden=false;$("mia-actions").hidden=mode==="manual";
- $("lyrics-input-title").textContent=mode==="improve"?"Paste your draft lyrics":"Your lyrics";
+ $("lyrics-input-label").hidden=mode==="generate"&&(!showMiaLyrics||miaGenerationInProgress);
+ $("mia-actions").hidden=mode==="manual";
+ $("lyrics-input-title").textContent=mode==="improve"?"Paste your draft lyrics":showMiaLyrics&&mode==="generate"?"Mia's draft — edit before submitting":"Your lyrics";
  $("lyrics").placeholder=mode==="improve"?"Paste the lyrics you want Mia to improve...":"Write or paste your lyrics here...";
  $("mia-generate").textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";
- $("lyrics-help").textContent=mode==="generate"?"Mia will create a complete original lyric draft. Review and edit it before submitting.":mode==="improve"?"Mia will preserve your meaning and improve the wording, flow, rhyme and hook.":"Write or paste your lyrics. You can edit them before sending for approval.";
+ $("lyrics-help").textContent=miaGenerationInProgress?"Mia is writing your lyrics. Your editable draft will appear here when she is finished.":mode==="generate"?"Mia will create a complete original lyric draft. Review and edit it before submitting.":mode==="improve"?"Mia will preserve your meaning and improve the wording, flow, rhyme and hook.":"Write or paste your lyrics. You can edit them before sending for approval.";
  $("mia-error").textContent="";
 }
 document.querySelectorAll('input[name="lyrics-mode"]').forEach(radio=>radio.addEventListener("change",updateLyricsFields));
@@ -328,16 +331,19 @@ $("mia-generate").addEventListener("click",async()=>{
  if(!title){$("mia-error").textContent="Enter your song title first."; $("title").focus();return;}
  if(mode==="improve" && $("lyrics").value.trim().length<20){$("mia-error").textContent="Paste your draft lyrics first (at least 20 characters)."; $("lyrics").focus();return;}
  const button=$("mia-generate");button.disabled=true;button.textContent=mode==="improve"?"Mia is improving your lyrics…":"Mia is writing your lyrics…";$("mia-error").textContent="";
+ if(mode==="generate"){miaGenerationInProgress=true;showMiaLyrics=false;updateLyricsFields();}
  try{
   const payload={mode,title,idea:$("idea").value.trim(),genre:$("genre").value,mood:$("mood").value,bpm:Number($("bpm").value)||120,duration:$("duration").value,vocal:$("vocal").value,lyrics_language:$("lyrics-language").value,lyrics:$("lyrics").value.trim()};
   const res=await fetch(QUEUE_API+"/api/lyrics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
   const data=await res.json().catch(()=>({}));
   if(!res.ok)throw new Error(data.error||"Mia's lyrics request failed (HTTP "+res.status+").");
-  $("lyrics").value=data.lyrics||"";$("lyrics-input-title").textContent="Mia's draft — edit before submitting";
+  $("lyrics").value=data.lyrics||"";
+  if(mode==="generate"){miaGenerationInProgress=false;showMiaLyrics=true;updateLyricsFields();}
+  $("lyrics-input-title").textContent="Mia's draft — edit before submitting";
   $("lyrics-help").textContent="Mia has prepared a draft. Read it, make any changes you want, then continue to lyrics review.";
   addActivity(mode==="improve"?"Mia improved the draft lyrics: "+title:"Mia generated original lyrics: "+title);save();
- }catch(error){$("mia-error").textContent=error.message;}
- finally{button.disabled=false;button.textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";}
+ }catch(error){$("mia-error").textContent=error.message;if(mode==="generate"){miaGenerationInProgress=false;showMiaLyrics=true;updateLyricsFields();}}
+ finally{if(mode==="generate")miaGenerationInProgress=false;button.disabled=false;button.textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";}
 });
 $("song-form").addEventListener("submit",async function(e){
  e.preventDefault();
