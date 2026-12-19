@@ -139,10 +139,10 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
   <div class="hero-art" aria-hidden="true"><div class="disc"><span>♫</span></div><div class="soundwave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
 </section>
 <section id="team" class="team">
-  <article class="panel employee"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
-  <article class="panel employee"><div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div><h3>Mia</h3><div class="role">Songwriter</div><div class="work" id="mia-status">Waiting for a project</div></article>
-  <article class="panel employee"><div class="avatar"><img src="img/leo.webp" alt="Leo - Composer" loading="eager"></div><h3>Leo</h3><div class="role">Composer</div><div class="work" id="leo-status">Waiting for a project</div></article>
-  <article class="panel employee"><div class="avatar"><img src="img/sofia.webp" alt="Sofia - Music Producer" loading="eager"></div><h3>Sofia</h3><div class="role">Music Producer</div><div class="work" id="sofia-status">Waiting for a project</div></article>
+  <article class="panel employee" id="employee-alex"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
+  <article class="panel employee" id="employee-mia"><div class="avatar"><img src="img/mia.webp" alt="Mia - Songwriter" loading="eager"></div><h3>Mia</h3><div class="role">Songwriter</div><div class="work" id="mia-status">Waiting for a project</div></article>
+  <article class="panel employee" id="employee-leo"><div class="avatar"><img src="img/leo.webp" alt="Leo - Composer" loading="eager"></div><h3>Leo</h3><div class="role">Composer</div><div class="work" id="leo-status">Waiting for a project</div></article>
+  <article class="panel employee" id="employee-sofia"><div class="avatar"><img src="img/sofia.webp" alt="Sofia - Music Producer" loading="eager"></div><h3>Sofia</h3><div class="role">Music Producer</div><div class="work" id="sofia-status">Waiting for a project</div></article>
 </section>
 <div class="grid">
 <div class="col">
@@ -172,7 +172,29 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="result" id="result" hidden></div>
 </section>
 <section class="panel page" data-pages="settings" hidden id="settings">
-<h2>⚙ Studio Settings</h2><p class="muted">Your music studio is connected to its GitHub project automatically. No repository setting is needed here.</p>
+<h2>⚙ Studio Settings</h2>
+<p class="muted">Choose your usual music preferences. These defaults will be filled in automatically whenever you start a new song. You can still change them for each song.</p>
+<form id="studio-settings-form">
+<div class="two">
+<label>Default genre<select id="setting-genre"><option>K-pop</option><option>Pop</option><option>Rock</option><option>R&amp;B</option><option>EDM</option><option>Hip-hop</option><option>Ballad</option><option>Cinematic</option><option>Other</option></select></label>
+<label>Default vocals<select id="setting-vocal"><option>Male</option><option>Female</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
+<label>Default duration<select id="setting-duration"><option value="Standard">Standard</option><option value="Short">Short</option></select></label>
+<label>Default mood<select id="setting-mood"><option>Happy</option><option>Emotional</option><option>Powerful</option><option>Calm</option><option>Inspirational</option><option>Dramatic</option></select></label>
+<label>Default BPM<input id="setting-bpm" type="number" min="50" max="220" value="120"></label>
+<label>Default lyrics language<select id="setting-language"><option>English</option><option>Filipino</option><option>English + Filipino</option></select></label>
+</div>
+<h3 style="margin-top:20px">Employee cards</h3>
+<p class="muted" style="font-size:12px">Choose which employees appear in the Home office. This only changes dashboard visibility; it does not stop or pause backend production jobs.</p>
+<div class="two">
+<label class="choice"><input type="checkbox" id="show-alex" checked><span><strong>Alex</strong><small>Music Director</small></span></label>
+<label class="choice"><input type="checkbox" id="show-mia" checked><span><strong>Mia</strong><small>Songwriter</small></span></label>
+<label class="choice"><input type="checkbox" id="show-leo" checked><span><strong>Leo</strong><small>Composer</small></span></label>
+<label class="choice"><input type="checkbox" id="show-sofia" checked><span><strong>Sofia</strong><small>Music Producer</small></span></label>
+</div>
+<div class="row" style="margin-top:16px"><button class="primary" type="submit">Save Settings</button><button class="btn" type="button" id="reset-settings">Restore defaults</button></div>
+<p class="error" id="settings-error" role="alert"></p><p class="approval" id="settings-saved" hidden>Settings saved. Your new song requests will use these defaults.</p>
+</form>
+<section class="panel" style="margin-top:18px"><h2>Google Drive Storage</h2><p class="muted" style="font-size:12px">These are the current folder destinations used by your Colab worker. This page displays the folder plan; changing these names here does not reconfigure the worker.</p><ul class="songs"><li class="song"><span>Songs</span><span class="song-info">Generated MP3 files</span></li><li class="song"><span>Instrumentals</span><span class="song-info">Instrumental tracks</span></li><li class="song"><span>Song Packages</span><span class="song-info">Lyrics and production packages</span></li><li class="song"><span>Published Songs</span><span class="song-info">Final published releases</span></li><li class="song"><span>Logs</span><span class="song-info">Production logs</span></li></ul><p class="muted" style="font-size:12px">Drive connection is handled by the Colab notebook, not by this website.</p></section>
 </section>
 </div>
 <div class="col">
@@ -199,7 +221,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 const KEY="humble-music-studio-v2";
 const QUEUE_API="https://humble-music-queue.foreverhumble19.workers.dev";
 const $=id=>document.getElementById(id);
-let state={projects:[],activity:[],activeReviewId:null};
+let state={projects:[],activity:[],activeReviewId:null,settings:{genre:"K-pop",vocal:"Male",duration:"Standard",mood:"Powerful",bpm:120,language:"English",employees:{alex:true,mia:true,leo:true,sofia:true}}};
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Browser storage is full. Please export or remove old projects.");}}
 function escapeHTML(value){return String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
@@ -207,6 +229,20 @@ function addActivity(message){state.activity.unshift({message,time:new Date().to
 function lyricsModeName(mode){return{manual:"Write My Own Lyrics",generate:"Generate Lyrics for Me",improve:"Help Me Improve My Lyrics"}[mode]||"Generate Lyrics for Me";}
 function lyricsStatus(p){return p.lyricsStatus||"Waiting for review";}
 function render(){renderProjects();renderActivity();renderEmployees();renderReview();renderComposition();$("project-count").textContent=state.projects.length+" projects saved in this browser.";}
+function applyStudioSettings(){
+ const s=state.settings||{};
+ $("genre").value=s.genre||"K-pop";$("vocal").value=s.vocal||"Male";$("duration").value=s.duration||"Standard";$("mood").value=s.mood||"Powerful";$("bpm").value=Number(s.bpm)||120;$("lyrics-language").value=s.language||"English";
+ const employees=s.employees||{};
+ ["alex","mia","leo","sofia"].forEach(name=>{const visible=employees[name]!==false;const card=$("employee-"+name);const toggle=$("show-"+name);if(card)card.hidden=!visible;if(toggle)toggle.checked=visible;});
+ $("setting-genre").value=s.genre||"K-pop";$("setting-vocal").value=s.vocal||"Male";$("setting-duration").value=s.duration||"Standard";$("setting-mood").value=s.mood||"Powerful";$("setting-bpm").value=Number(s.bpm)||120;$("setting-language").value=s.language||"English";
+}
+$("studio-settings-form").addEventListener("submit",function(e){
+ e.preventDefault();const bpm=Number($("setting-bpm").value);
+ if(!Number.isInteger(bpm)||bpm<50||bpm>220){$("settings-error").textContent="Default BPM must be between 50 and 220.";return;}
+ state.settings={genre:$("setting-genre").value,vocal:$("setting-vocal").value,duration:$("setting-duration").value,mood:$("setting-mood").value,bpm,language:$("setting-language").value,employees:{alex:$("show-alex").checked,mia:$("show-mia").checked,leo:$("show-leo").checked,sofia:$("show-sofia").checked}};
+ save();applyStudioSettings();$("settings-error").textContent="";$("settings-saved").hidden=false;
+});
+$("reset-settings").addEventListener("click",()=>{if(!confirm("Restore the default music settings?"))return;state.settings={genre:"K-pop",vocal:"Male",duration:"Standard",mood:"Powerful",bpm:120,language:"English",employees:{alex:true,mia:true,leo:true,sofia:true}};save();applyStudioSettings();$("settings-saved").hidden=false;$("settings-error").textContent="";});
 function renderProjects(){
  const query=$("search").value.toLowerCase().trim();
  renderCloudLibrary(query);
@@ -394,7 +430,7 @@ refreshCloudLibrary();
 function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=false;document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
-updateLyricsFields();render();showPage();
+applyStudioSettings();updateLyricsFields();render();showPage();
 })();
 </script>
 </body>
