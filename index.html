@@ -315,7 +315,8 @@ $("songs").addEventListener("click",function(e){
  if(deleteButton){const id=deleteButton.dataset.delete;if(!confirm("Delete this project from the browser library?"))return;state.projects=state.projects.filter(p=>p.id!==id);if(state.activeReviewId===id)state.activeReviewId=null;addActivity("Project deleted from browser library");save();render();}
 });
 const CLOUD_REPO="foreverhumble19/humble-ai-music-studio";
-let cloudSongs=[];\nlet workerSnapshot={state:"unknown",detail:""};
+let cloudSongs=[];
+let workerSnapshot={state:"unknown",detail:""};
 function renderCloudLibrary(query){
  const list=$("cloud-songs");if(!list)return;
  const q=(query||"").toLowerCase();
