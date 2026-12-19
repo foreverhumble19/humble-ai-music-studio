@@ -87,6 +87,30 @@ def generate_one(project_path, metadata_sha, metadata):
     if not prompt:
         raise ValueError("ACE-Step prompt is empty.")
 
+    genre = str(metadata.get("genre", "Pop"))
+    vocal = str(metadata.get("vocal", "Male")).strip().lower()
+    if not instrumental and ("k-pop" in genre.lower() or "kpop" in genre.lower()):
+        selected_vocal = {
+            "male": "male lead vocals only",
+            "female": "female lead vocals only",
+            "male and female duet": "a male and female vocal duet",
+            "duet": "a male and female vocal duet",
+        }.get(vocal, vocal + " vocal performance")
+        prompt += (
+            "\\n\\nK-POP VOCAL AND MELODY DIRECTION: "
+            "Create a polished contemporary K-pop idol-group track, not generic pop. "
+            "Use " + selected_vocal + " and do not change the selected lead-vocal gender. "
+            "Write a clear, cohesive and memorable topline with deliberate melodic phrasing, "
+            "rhythmic hooks and a strong singable chorus. Build contrast between the verse, "
+            "rising pre-chorus, explosive melodic chorus, bridge and final chorus. "
+            "Use expressive, controlled, rhythmically tight pop singing; avoid flat spoken "
+            "delivery, random wandering melody, awkward syllable stress and excessive vocal runs. "
+            "Add tasteful layered chorus vocals, harmonies, doubles, backing responses and ad-libs "
+            "where they support the hook. Keep the lead vocal clear and forward. "
+            "Use a tight modern K-pop groove, punchy drums and bass, polished synth textures, "
+            "dynamic builds and clean transitions. Preserve the supplied lyrics exactly."
+        )
+
     bpm = metadata.get("bpm", 120)
     if not isinstance(bpm, (int, float)):
         bpm = 120
