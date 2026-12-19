@@ -4,7 +4,7 @@
 
 Humble AI Music Studio is an early-stage, creator-led project building a web-based workspace where people can develop song ideas, shape lyrics, review projects, and experiment with AI music generation. The long-term goal is to bring the creative process and the production workflow together in one place—without depending on expensive services wherever practical.
 
-**This project is actively being developed. It is a prototype, not a finished or production-ready music platform.** Some parts of the workflow are working, while the AI audio-generation pipeline is still being tested and improved.
+**This project is actively being developed.** The core songwriting, review, queue, Colab generation, and Drive-saving workflow has been tested by the project owner. It remains an independent creator tool, and generation availability and output quality can vary with the model and free Colab runtime.
 
 - **Website:** https://foreverhumble19.github.io/humble-ai-music-studio/
 - **Source code:** https://github.com/foreverhumble19/humble-ai-music-studio
@@ -40,7 +40,7 @@ This repository contains the current prototype and its supporting components:
 | Google Drive output | Organizes generated songs, instrumentals, and project files. |
 | Cloudflare queue | Experimental coordination between the website and the generation worker. |
 
-**Current status:** The project is in active prototyping. The audio-generation pipeline is being debugged and validated; successful job completion does not yet guarantee a usable audio file. Please treat generated results as experimental.
+**Current status:** The owner has confirmed that the current end-to-end workflow is working. New generations use ACE-Step 1.5 through the Colab worker, with a human approval step before production. Audio quality is still model-dependent, so each generated song should be listened to and reviewed before publishing.
 
 ## Try the project
 
@@ -48,7 +48,7 @@ This repository contains the current prototype and its supporting components:
 - Browse the [repository](https://github.com/foreverhumble19/humble-ai-music-studio).
 - Review the [Colab worker notebook](https://colab.research.google.com/github/foreverhumble19/humble-ai-music-studio/blob/main/colab/Claude_Music_Studio_Worker.ipynb).
 
-The worker notebook is experimental and may require a Google Colab GPU runtime, Google Drive permission, and configuration of the required secrets. Read the notebook's setup notes before running it. Free GPU availability and model access can change, so generation is not guaranteed to be available at all times.
+The Colab worker requires an available Google Colab runtime, Google Drive permission, and the configured GitHub credentials. Read the notebook's setup notes before running it. Free GPU availability and model access can change, so generation may be temporarily unavailable.
 
 ## Looking for collaborators and partners
 
