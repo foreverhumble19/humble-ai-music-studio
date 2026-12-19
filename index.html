@@ -404,16 +404,36 @@ function renderCloudLibrary(query){
  const q=(query||"").toLowerCase();
  const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file].join(" ").toLowerCase().includes(q));
  if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
- list.innerHTML=items.map(p=>{
+ list.innerHTML=items.map((p,index)=>{
   const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
+  const audioId="library-audio-"+index;
   const audio=p.audio_url
-   ? '<audio class="library-audio" controls preload="none" src="'+escapeHTML(p.audio_url)+'" aria-label="Preview '+escapeHTML(p.title)+'"></audio>'
+   ? '<audio id="'+audioId+'" class="library-audio" controls preload="none" src="'+escapeHTML(p.audio_url)+'" aria-label="Preview '+escapeHTML(p.title)+'"></audio>'
    : '<span class="song-info">Audio preview is not ready yet.</span>';
   const action=p.audio_url
-   ? '<a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
+   ? '<button class="btn library-play" type="button" data-audio-target="'+audioId+'">▶ Play</button><a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
    : '<span class="song-info">Download is being prepared for this song.</span>';
   return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+audio+'</div><div class="song-actions">'+action+'</div></li>';
  }).join("");
+ list.querySelectorAll(".library-play").forEach(button=>{
+  button.addEventListener("click",async()=>{
+   const player=$(button.dataset.audioTarget);
+   if(!player)return;
+   if(!player.paused){player.pause();button.textContent="▶ Play";return;}
+   try{
+    document.querySelectorAll("#cloud-songs audio").forEach(other=>{if(other!==player)other.pause();});
+    await player.play();
+    button.textContent="Ⅱ Pause";
+   }catch(error){
+    button.textContent="▶ Play";
+    $("cloud-library-status").textContent="Could not play this MP3 in the browser. Try Download MP3 instead. "+(error.message||"");
+   }
+  });
+  const player=$(button.dataset.audioTarget);
+  player?.addEventListener("pause",()=>{button.textContent="▶ Play";});
+  player?.addEventListener("ended",()=>{button.textContent="▶ Play";});
+  player?.addEventListener("playing",()=>{button.textContent="Ⅱ Pause";});
+ });
 }
 async function refreshCloudLibrary(){
  const status=$("cloud-library-status"),list=$("cloud-songs");
@@ -433,7 +453,7 @@ async function refreshCloudLibrary(){
     p.audioUrl=job.audio_url;p.audioFilename=job.audio_filename||"song.mp3";
     p.generatedAt=job.generated_at||job.updated_at||"";
     return {id:job.job_id,title:job.title||p.title,genre:p.genre||"",vocal:p.vocal||"",
-     status:"Generated",audio_file:p.audio_filename||"song.mp3",audio_url:job.audio_url,
+     status:"Generated",audio_file:p.audioFilename||"song.mp3",audio_url:job.audio_url,
      generated_at:job.generated_at||job.updated_at||""};
    }catch(_){return null;}
   }));
