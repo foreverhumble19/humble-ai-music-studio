@@ -44,6 +44,60 @@ async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
 
+  if(path==="/api/lyrics" && request.method==="POST") {
+    if(!env.GEMINI_API_KEY) return response({error:"Mia's AI connection is not configured on the server."},503,headers);
+    let body; try { body=await request.json(); } catch { return response({error:"Invalid JSON"},400,headers); }
+    const mode=String(body.mode||"");
+    if(!["generate","improve"].includes(mode)) return response({error:"Choose generate or improve."},400,headers);
+    const title=String(body.title||"").trim().slice(0,80);
+    const idea=String(body.idea||"").trim().slice(0,1500);
+    const draft=String(body.lyrics||"").trim().slice(0,12000);
+    if(!title) return response({error:"Song title is required."},400,headers);
+    if(mode==="improve" && draft.length<20) return response({error:"Paste your draft lyrics first (at least 20 characters)."},400,headers);
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const ipHash=await sha256(ip);
+    await env.DB.prepare("CREATE TABLE IF NOT EXISTS lyric_requests (id TEXT PRIMARY KEY, ip_hash TEXT NOT NULL, created_at TEXT NOT NULL)").run();
+    const usage=await env.DB.prepare("SELECT COUNT(*) AS n FROM lyric_requests WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
+    if((usage?.n||0)>=8) return response({error:"Mia's daily lyric request limit has been reached for this connection. Please try again tomorrow."},429,headers);
+    const now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO lyric_requests (id,ip_hash,created_at) VALUES (?,?,?)").bind(crypto.randomUUID(),ipHash,now).run();
+    const details=[
+      "Song title: "+title,
+      "Song concept: "+(idea||"Create a memorable song that fits the title."),
+      "Genre: "+String(body.genre||"Pop").slice(0,80),
+      "Mood: "+String(body.mood||"Powerful").slice(0,80),
+      "Tempo: "+String(body.bpm||120)+" BPM",
+      "Duration target: "+String(body.duration||"Standard"),
+      "Vocal arrangement: "+String(body.vocal||"Male"),
+      "Lyrics language: "+String(body.lyrics_language||"English")
+    ].join("\n");
+    const system=mode==="generate"
+      ? "You are Mia, a professional hit songwriter at Humble AI Music Studio. Write original, catchy, emotionally clear, singable song lyrics. Respect the requested language, vocal arrangement, genre, mood and concept. Build a memorable chorus/hook, varied verses, and a natural song structure suitable for the requested duration. Avoid clichés, recycled lines, filler, references to existing artists, and copying known songs. Return only the complete lyrics with a title and clear section labels such as [Verse 1], [Pre-Chorus], [Chorus], [Verse 2], [Bridge], [Final Chorus]."
+      : "You are Mia, a professional lyric editor at Humble AI Music Studio. Improve the supplied draft while preserving its core meaning, story, emotional intent, and distinctive ideas. Strengthen rhyme, rhythm, natural phrasing, imagery, flow and chorus memorability. Do not merely replace words with synonyms. Do not copy known songs or add commentary. Return only the complete revised lyrics with title and clear section labels.";
+    const input=mode==="generate"
+      ? "Write the full song lyrics using these details:\n"+details
+      : "Improve these draft lyrics using the song details below. Keep the original intent and strongest ideas.\n"+details+"\n\nDRAFT LYRICS:\n"+draft;
+    let aiResponse;
+    try {
+      aiResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
+        method:"POST",
+        headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY,"Api-Revision":"2026-05-20"},
+        body:JSON.stringify({model:env.GEMINI_MODEL||"gemini-helium",system_instruction:system,input,generation_config:{max_output_tokens:3500}})
+      });
+    } catch { return response({error:"Mia could not reach Gemini. Please try again."},502,headers); }
+    const aiData=await aiResponse.json().catch(()=>({}));
+    if(!aiResponse.ok) {
+      const msg=aiData?.error?.message||"Gemini could not complete the lyrics request.";
+      return response({error:aiResponse.status===429?"Gemini is busy or its free usage limit was reached. Please wait and try again.":msg.slice(0,300)},aiResponse.status===429?429:502,headers);
+    }
+    let lyrics=String(aiData.output_text||"").trim();
+    if(!lyrics && Array.isArray(aiData.steps)) {
+      lyrics=aiData.steps.flatMap(s=>Array.isArray(s.content)?s.content:[]).filter(c=>c.type==="text"||c.text).map(c=>c.text||"").join("\n").trim();
+    }
+    if(!lyrics) return response({error:"Gemini returned an empty lyrics response. Please try again."},502,headers);
+    return response({lyrics,mode,model:env.GEMINI_MODEL||"gemini-helium"},200,headers);
+  }
+
   if(path==="/api/worker/status" && request.method==="GET") {
     const row=await env.DB.prepare("SELECT state,detail,updated_at FROM worker_status WHERE id=1").first();
     if(!row) return response({state:"offline",detail:"Colab worker has not connected yet."},200,headers);
