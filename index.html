@@ -221,8 +221,8 @@ function renderEmployees(){
  $("mia-status").textContent=p?lyricsModeName(p.lyricsMode)+" — "+lyricsStatus(p):"Waiting for a project";
  $("leo-status").textContent=!p?"Waiting for a project":p.compositionPackage?"Composition package prepared":p.lyricsApproved===true?"Lyrics approved — ready for composition":"Waiting for approved lyrics";
  const worker=workerSnapshot||{};
- const activeMatch=worker.state==="busy"&&String(worker.detail||"").match(/^Generating\\s+(.+)$/i);
- const completedMatch=String(worker.detail||"").match(/^Completed\\s+(.+?);/i);
+ const activeMatch=worker.state==="busy"&&String(worker.detail||"").match(/^Generating\s+(.+)$/i);
+ const completedMatch=String(worker.detail||"").match(/^Completed\s+(.+?);/i);
  if(activeMatch){
   $("sofia-status").textContent="Producing: "+activeMatch[1];
  }else if(worker.state==="error"){
