@@ -97,7 +97,7 @@ def generate_one(project_path, metadata_sha, metadata):
             "duet": "a male and female vocal duet",
         }.get(vocal, vocal + " vocal performance")
         prompt += (
-            "\\n\\nK-POP VOCAL AND MELODY DIRECTION: "
+            "\n\nK-POP VOCAL AND MELODY DIRECTION: "
             "Create a polished contemporary K-pop idol-group track, not generic pop. "
             "Use " + selected_vocal + " and do not change the selected lead-vocal gender. "
             "Write a clear, cohesive and memorable topline with deliberate melodic phrasing, "
