@@ -297,7 +297,20 @@ function renderReview(){
 function makeCompositionPackage(p){
  const vocalInstructions={"Male":"Male lead vocals","Female":"Female lead vocals","Male and Female duet":"Male and female duet vocals","Instrumental":"Instrumental only, no vocals"};
  const durationInstructions={"Standard":"Create a standard-length song","Short":"Create a short song"};
- const prompt=["Create an original professional-quality song.","Genre: "+p.genre,"Mood: "+p.mood,"Tempo: "+p.bpm+" BPM","Vocal arrangement: "+(vocalInstructions[p.vocal]||p.vocal),"Duration: "+(durationInstructions[p.duration]||p.duration),"Language: "+(p.lyricsLanguage||"English"),"Song title: "+p.title,"Song concept: "+(p.idea||"Follow the lyrics and musical style."),"Use the supplied lyrics exactly.","Create a polished arrangement with appropriate instrumentation, dynamics, transitions and professional production quality."].join("\n");
+ const isKpop=String(p.genre||"").toLowerCase().includes("k-pop")||String(p.genre||"").toLowerCase().includes("kpop");
+ const isInstrumental=String(p.vocal||"").toLowerCase()==="instrumental";
+ const kpopDirection=isKpop&&!isInstrumental?[
+  "K-POP PERFORMANCE DIRECTION:",
+  "Make this unmistakably a polished contemporary K-pop idol-group song, not generic Western pop.",
+  "Use a strong, memorable, clearly sung topline with intentional melodic phrasing, catchy rhythmic motifs and a chorus hook that is easy to remember and sing back.",
+  "Build a clear verse, rising pre-chorus, explosive melodic chorus, contrasting second verse or rap section when suitable, emotional bridge and bigger final chorus.",
+  "Vocals must sound like confident trained pop performers: expressive, pitch-focused, rhythmically tight, energetic and emotionally convincing. Avoid flat spoken delivery, random wandering melody, awkward phrasing and excessive vocal runs.",
+  "Use layered chorus vocals, tasteful harmonies, doubles, backing responses and short ad-libs where they strengthen the hook. Keep the lead vocal clear and forward in the mix.",
+  "For the selected vocal arrangement, strictly use: "+(vocalInstructions[p.vocal]||p.vocal)+". Do not switch the lead vocal gender.",
+  "Use a tight modern K-pop groove, punchy drums and bass, polished synth textures, dynamic builds, clean transitions and a performance-ready arrangement.",
+  "Keep the melody cohesive from section to section. Make the chorus the song's strongest and most memorable musical moment."
+ ].join("\n"):[];
+ const prompt=["Create an original professional-quality song.","Genre: "+p.genre,"Mood: "+p.mood,"Tempo: "+p.bpm+" BPM","Vocal arrangement: "+(vocalInstructions[p.vocal]||p.vocal),"Duration: "+(durationInstructions[p.duration]||p.duration),"Language: "+(p.lyricsLanguage||"English"),"Song title: "+p.title,"Song concept: "+(p.idea||"Follow the lyrics and musical style."),...(kpopDirection?[kpopDirection]:[]),"Use the supplied lyrics exactly. Do not rewrite, omit, reorder or add lyrics.","Compose a coherent, intentional melody that fits the lyrics' syllables, stress, emotion and section structure.","Create a polished arrangement with appropriate instrumentation, dynamics, transitions and professional production quality."].join("\n");
  return ["HUMBLE AI MUSIC STUDIO","LEO — COMPOSITION PACKAGE","================================","Project ID: "+p.id,"Song title: "+p.title,"Genre: "+p.genre,"Mood: "+p.mood,"BPM: "+p.bpm,"Vocals: "+p.vocal,"Duration: "+p.duration,"Lyrics language: "+(p.lyricsLanguage||"English"),"","MUSIC GENERATION PROMPT","--------------------------------",prompt,"","APPROVED LYRICS","--------------------------------",p.lyrics||"","","PRODUCTION INSTRUCTIONS","--------------------------------","Use ACE-Step text-to-music generation.","Use the supplied lyrics for vocal songs.","Respect the selected vocal arrangement and language.","Do not change the approved lyrics.","","Lyrics approval: VERIFIED","Prepared by: Leo — Composer"].join("\n");
 }
 function renderComposition(){
