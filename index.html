@@ -36,7 +36,7 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 .result h3{color:var(--green);margin-bottom:8px}.kv{display:grid;gap:8px}.kv div{display:grid;grid-template-columns:100px 1fr auto;gap:8px;align-items:center;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{text-align:center;font-size:12px;color:var(--muted)}.step b{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 7px;border:2px solid var(--line);border-radius:50%;color:var(--green)}
 .activity-list,.songs{list-style:none;padding:0;margin:0}.activity-list li,.song{padding:11px 0;border-top:1px solid #174b37;display:flex;justify-content:space-between;gap:10px;align-items:center}
-.song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}
+.song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}\n.song-main{min-width:0;flex:1}.library-audio{display:block;width:min(100%,360px);height:38px;margin-top:10px}.library-panel .song{gap:14px;align-items:center}.library-panel .song-actions{align-self:center}
 .row{display:flex;gap:8px;flex-wrap:wrap}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 .choice{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #174b37;border-radius:10px;background:var(--field);cursor:pointer}
 .choice input{width:auto;margin-top:4px;accent-color:var(--green)}.choice strong{display:block;color:var(--white)}.choice small{display:block;color:var(--muted);font-weight:400}
@@ -406,10 +406,13 @@ function renderCloudLibrary(query){
  if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
  list.innerHTML=items.map(p=>{
   const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
+  const audio=p.audio_url
+   ? '<audio class="library-audio" controls preload="none" src="'+escapeHTML(p.audio_url)+'" aria-label="Preview '+escapeHTML(p.title)+'"></audio>'
+   : '<span class="song-info">Audio preview is not ready yet.</span>';
   const action=p.audio_url
    ? '<a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
    : '<span class="song-info">Download is being prepared for this song.</span>';
-  return '<li class="song"><div><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div></div><div class="song-actions">'+action+'</div></li>';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+audio+'</div><div class="song-actions">'+action+'</div></li>';
  }).join("");
 }
 async function refreshCloudLibrary(){
