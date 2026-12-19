@@ -159,13 +159,15 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 </div>
 <label>Mood<select id="mood"><option>Happy</option><option>Emotional</option><option>Powerful</option><option>Calm</option><option>Inspirational</option><option>Dramatic</option></select></label>
 <div class="lyrics-box">
-<h3>♫ Lyrics Creation — Mia</h3><p class="muted">For now, submit lyrics you wrote yourself. Mia’s automatic options will be added later.</p>
-<label class="choice"><input type="radio" name="lyrics-mode" value="manual" checked><span><strong>1. Write My Own Lyrics</strong><small>Available now — submit your lyrics for review and approval.</small></span></label>
-<label class="choice" style="opacity:.55;cursor:not-allowed"><input type="radio" name="lyrics-mode" value="generate" disabled><span><strong>2. Generate Lyrics for Me</strong><small>Coming soon — Mia’s automatic songwriting connection is not active yet.</small></span></label>
-<label class="choice" style="opacity:.55;cursor:not-allowed"><input type="radio" name="lyrics-mode" value="improve" disabled><span><strong>3. Help Me Improve My Lyrics</strong><small>Coming soon — Mia’s lyric-improvement connection is not active yet.</small></span></label>
+<h3>♫ Lyrics Creation — Mia</h3><p class="muted">Choose how you want Mia to help. Generated or improved lyrics will be shown here for you to edit before submitting for approval.</p>
+<label class="choice"><input type="radio" name="lyrics-mode" value="manual" checked><span><strong>1. Write My Own Lyrics</strong><small>Write or paste your lyrics yourself.</small></span></label>
+<label class="choice"><input type="radio" name="lyrics-mode" value="generate"><span><strong>2. Generate Lyrics for Me</strong><small>Mia creates original lyrics from your song details and idea.</small></span></label>
+<label class="choice"><input type="radio" name="lyrics-mode" value="improve"><span><strong>3. Help Me Improve My Lyrics</strong><small>Paste your draft and Mia will polish it while preserving its meaning.</small></span></label>
 <label style="margin-top:14px">Lyrics language<select id="lyrics-language"><option>English</option><option>Filipino</option><option>English + Filipino</option></select></label>
-<label id="lyrics-input-label" style="margin-top:12px" hidden><span id="lyrics-input-title">Your existing lyrics</span><textarea id="lyrics" maxlength="12000" placeholder="Paste or write your lyrics here..."></textarea></label>
-<p class="muted" id="lyrics-help" style="font-size:12px">Mia will use your song idea, genre, mood, and language to prepare an original lyrics request.</p>
+<label id="lyrics-input-label" style="margin-top:12px"><span id="lyrics-input-title">Your lyrics</span><textarea id="lyrics" maxlength="12000" placeholder="Write or paste your lyrics here..."></textarea></label>
+<div class="row" id="mia-actions" hidden><button class="btn" id="mia-generate" type="button">♫ Ask Mia to generate lyrics</button></div>
+<p class="muted" id="lyrics-help" style="font-size:12px">Write or paste your lyrics. You can edit them before sending for approval.</p>
+<p class="error" id="mia-error" role="alert"></p>
 </div>
 <div class="error" id="error" role="alert"></div><button class="primary" type="submit">Continue to lyrics review <span aria-hidden="true">→</span></button>
 </form>
@@ -310,8 +312,33 @@ function renderComposition(){
 }
 function projectText(p){return["project_id: "+p.id,"song_title: "+p.title,"idea: "+p.idea,"genre: "+p.genre,"vocal: "+p.vocal,"duration: "+p.duration,"bpm: "+p.bpm,"mood: "+p.mood,"lyrics_mode: "+lyricsModeName(p.lyricsMode),"lyrics_language: "+p.lyricsLanguage,"lyrics_status: "+lyricsStatus(p),"lyrics_approved: "+(p.lyricsApproved===true),"lyrics_request: "+p.lyricsRequest,"lyrics:\n"+(p.lyrics||""),"composition_status: "+(p.compositionStatus||"Not prepared"),"composition_package:\n"+(p.compositionPackage||"Not prepared")].join("\n");}
 async function copyText(text){try{await navigator.clipboard.writeText(text);alert("Copied to clipboard!");}catch(e){const box=document.createElement("textarea");box.value=text;document.body.appendChild(box);box.select();document.execCommand("copy");box.remove();alert("Copied!");}}
-function updateLyricsFields(){const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"manual";$("lyrics-input-label").hidden=mode!=="manual";$("lyrics-input-title").textContent="Your lyrics";$("lyrics-help").textContent="Your lyrics will be sent to the approval queue. You can review them before approving production.";}
+function updateLyricsFields(){
+ const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"manual";
+ $("lyrics-input-label").hidden=false;$("mia-actions").hidden=mode==="manual";
+ $("lyrics-input-title").textContent=mode==="improve"?"Paste your draft lyrics":"Your lyrics";
+ $("lyrics").placeholder=mode==="improve"?"Paste the lyrics you want Mia to improve...":"Write or paste your lyrics here...";
+ $("mia-generate").textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";
+ $("lyrics-help").textContent=mode==="generate"?"Mia will create a complete original lyric draft. Review and edit it before submitting.":mode==="improve"?"Mia will preserve your meaning and improve the wording, flow, rhyme and hook.":"Write or paste your lyrics. You can edit them before sending for approval.";
+ $("mia-error").textContent="";
+}
 document.querySelectorAll('input[name="lyrics-mode"]').forEach(radio=>radio.addEventListener("change",updateLyricsFields));
+$("mia-generate").addEventListener("click",async()=>{
+ const selected=document.querySelector('input[name="lyrics-mode"]:checked');const mode=selected?selected.value:"generate";
+ const title=$("title").value.trim();
+ if(!title){$("mia-error").textContent="Enter your song title first."; $("title").focus();return;}
+ if(mode==="improve" && $("lyrics").value.trim().length<20){$("mia-error").textContent="Paste your draft lyrics first (at least 20 characters)."; $("lyrics").focus();return;}
+ const button=$("mia-generate");button.disabled=true;button.textContent=mode==="improve"?"Mia is improving your lyrics…":"Mia is writing your lyrics…";$("mia-error").textContent="";
+ try{
+  const payload={mode,title,idea:$("idea").value.trim(),genre:$("genre").value,mood:$("mood").value,bpm:Number($("bpm").value)||120,duration:$("duration").value,vocal:$("vocal").value,lyrics_language:$("lyrics-language").value,lyrics:$("lyrics").value.trim()};
+  const res=await fetch(QUEUE_API+"/api/lyrics",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||"Mia's lyrics request failed (HTTP "+res.status+").");
+  $("lyrics").value=data.lyrics||"";$("lyrics-input-title").textContent="Mia's draft — edit before submitting";
+  $("lyrics-help").textContent="Mia has prepared a draft. Read it, make any changes you want, then continue to lyrics review.";
+  addActivity(mode==="improve"?"Mia improved the draft lyrics: "+title:"Mia generated original lyrics: "+title);save();
+ }catch(error){$("mia-error").textContent=error.message;}
+ finally{button.disabled=false;button.textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";}
+});
 $("song-form").addEventListener("submit",async function(e){
  e.preventDefault();
  const button=this.querySelector('button[type="submit"]');
@@ -319,7 +346,7 @@ $("song-form").addEventListener("submit",async function(e){
  const selected=document.querySelector('input[name="lyrics-mode"]:checked');
  const lyricsMode=selected?selected.value:"manual",lyrics=$("lyrics").value.trim();
  const vocal=$("vocal").value;
- if(lyricsMode!=="manual"){$("error").textContent="Only Write My Own Lyrics is available right now. Mia’s automatic options are coming later.";return;}
+ 
  if(!title){$("error").textContent="Please enter a song title.";return;}
  if(!Number.isInteger(bpm)||bpm<50||bpm>220){$("error").textContent="BPM must be between 50 and 220.";return;}
  if(vocal!=="Instrumental"&&!lyrics){$("error").textContent="Please enter your lyrics first."; $("lyrics").focus();return;}
