@@ -77,12 +77,17 @@ async function handle(request,env) {
     const input=mode==="generate"
       ? "Write the full song lyrics using these details:\n"+details
       : "Improve these draft lyrics using the song details below. Keep the original intent and strongest ideas.\n"+details+"\n\nDRAFT LYRICS:\n"+draft;
+    const model=env.GEMINI_MODEL||"gemini-3.8-flash";
     let aiResponse;
     try {
-      aiResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/interactions",{
+      aiResponse=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
         method:"POST",
-        headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY,"Api-Revision":"2026-05-20"},
-        body:JSON.stringify({model:env.GEMINI_MODEL||"gemini-helium",system_instruction:system,input,generation_config:{max_output_tokens:3500}})
+        headers:{"content-type":"application/json","x-goog-api-key":env.GEMINI_API_KEY},
+        body:JSON.stringify({
+          systemInstruction:{parts:[{text:system}]},
+          contents:[{role:"user",parts:[{text:input}]}],
+          generationConfig:{maxOutputTokens:5000,temperature:0.9}
+        })
       });
     } catch { return response({error:"Mia could not reach Gemini. Please try again."},502,headers); }
     const aiData=await aiResponse.json().catch(()=>({}));
@@ -90,12 +95,13 @@ async function handle(request,env) {
       const msg=aiData?.error?.message||"Gemini could not complete the lyrics request.";
       return response({error:aiResponse.status===429?"Gemini is busy or its free usage limit was reached. Please wait and try again.":msg.slice(0,300)},aiResponse.status===429?429:502,headers);
     }
-    let lyrics=String(aiData.output_text||"").trim();
-    if(!lyrics && Array.isArray(aiData.steps)) {
-      lyrics=aiData.steps.flatMap(s=>Array.isArray(s.content)?s.content:[]).filter(c=>c.type==="text"||c.text).map(c=>c.text||"").join("\n").trim();
+    const parts=aiData?.candidates?.flatMap(candidate=>candidate?.content?.parts||[])||[];
+    const lyrics=parts.filter(part=>typeof part.text==="string").map(part=>part.text).join("\\n").trim();
+    if(!lyrics) {
+      const reason=aiData?.candidates?.[0]?.finishReason||aiData?.promptFeedback?.blockReason||"no text parts";
+      return response({error:"Mia received no usable text from Gemini ("+String(reason)+"). Please try again."},502,headers);
     }
-    if(!lyrics) return response({error:"Gemini returned an empty lyrics response. Please try again."},502,headers);
-    return response({lyrics,mode,model:env.GEMINI_MODEL||"gemini-helium"},200,headers);
+    return response({lyrics,mode,model},200,headers);
   }
 
   if(path==="/api/worker/status" && request.method==="GET") {
