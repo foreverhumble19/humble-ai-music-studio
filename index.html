@@ -342,7 +342,7 @@ $("mia-generate").addEventListener("click",async()=>{
   $("lyrics-input-title").textContent="Mia's draft — edit before submitting";
   $("lyrics-help").textContent="Mia has prepared a draft. Read it, make any changes you want, then continue to lyrics review.";
   addActivity(mode==="improve"?"Mia improved the draft lyrics: "+title:"Mia generated original lyrics: "+title);save();
- }catch(error){$("mia-error").textContent=error.message;if(mode==="generate"){miaGenerationInProgress=false;showMiaLyrics=true;updateLyricsFields();}}
+ }catch(error){if(mode==="generate"){miaGenerationInProgress=false;showMiaLyrics=true;updateLyricsFields();}$("mia-error").textContent=error.message;}
  finally{if(mode==="generate")miaGenerationInProgress=false;button.disabled=false;button.textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";}
 });
 $("song-form").addEventListener("submit",async function(e){
