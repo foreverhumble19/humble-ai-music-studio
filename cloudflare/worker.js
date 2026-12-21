@@ -24,6 +24,30 @@ function randomToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return [...bytes].map(x=>x.toString(16).padStart(2,"0")).join("");
 }
+
+const GOOGLE_CLIENT_ID = "909418730233-q64i50aeordlu2fkd782m06lrugbrti1.apps.googleusercontent.com";
+async function sessionHash(token, env) {
+  if (!env.NOVA_SESSION_SECRET) throw new Error("NOVA_SESSION_SECRET is not configured.");
+  return sha256(token + ":" + env.NOVA_SESSION_SECRET);
+}
+async function sessionUser(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token || !env.NOVA_SESSION_SECRET) return null;
+  const hash = await sessionHash(token, env);
+  return env.DB.prepare(`SELECT u.google_sub,u.email,u.name
+    FROM nova_sessions s JOIN nova_users u ON u.google_sub=s.google_sub
+    WHERE s.token_hash=? AND s.expires_at > ?`).bind(hash,new Date().toISOString()).first();
+}
+async function ensureNovaAuthTables(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_users (google_sub TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_sessions (token_hash TEXT PRIMARY KEY,google_sub TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_sessions_expiry ON nova_sessions(expires_at)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_job_owners (job_id TEXT PRIMARY KEY,google_sub TEXT NOT NULL,created_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_job_owners_user ON nova_job_owners(google_sub)")
+  ]);
+}
+
 async function ownerJob(request, env, id) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) return null;
@@ -49,6 +73,51 @@ async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   const url=new URL(request.url), path=url.pathname;
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
+
+
+  if(path==="/api/auth/google" && request.method==="POST") {
+    if(!env.NOVA_SESSION_SECRET) return response({error:"Account sign-in is not configured yet."},503,headers);
+    let body; try { body=await request.json(); } catch { return response({error:"Invalid sign-in response."},400,headers); }
+    const credential=String(body.credential||"");
+    if(!credential || credential.length>10000) return response({error:"Google sign-in response is missing or invalid."},400,headers);
+    let google;
+    try {
+      const check=await fetch("https://oauth2.googleapis.com/tokeninfo?id_token="+encodeURIComponent(credential));
+      google=await check.json();
+      if(!check.ok) throw new Error("Google could not verify this sign-in.");
+    } catch { return response({error:"Google sign-in could not be verified. Please try again."},401,headers); }
+    const verified=google.aud===GOOGLE_CLIENT_ID &&
+      ["accounts.google.com","https://accounts.google.com"].includes(google.iss) &&
+      google.email_verified==="true" && Number(google.exp)*1000>Date.now() &&
+      typeof google.sub==="string" && typeof google.email==="string";
+    if(!verified) return response({error:"Google account verification failed. Please sign in again."},401,headers);
+    await ensureNovaAuthTables(env);
+    const now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO nova_users (google_sub,email,name,created_at,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(google_sub) DO UPDATE SET email=excluded.email,name=excluded.name,updated_at=excluded.updated_at")
+      .bind(google.sub,google.email,String(google.name||"").slice(0,120),now,now).run();
+    const token=randomToken(), hash=await sessionHash(token,env);
+    const expires=new Date(Date.now()+7*24*60*60*1000).toISOString();
+    await env.DB.prepare("INSERT INTO nova_sessions (token_hash,google_sub,expires_at,created_at) VALUES (?,?,?,?)")
+      .bind(hash,google.sub,expires,now).run();
+    return response({session_token:token,expires_at:expires,user:{email:google.email,name:google.name||""}},200,headers);
+  }
+  if(path==="/api/me" && request.method==="GET") {
+    const user=await sessionUser(request,env);
+    if(!user) return response({error:"Please sign in again."},401,headers);
+    return response({user:{email:user.email,name:user.name||""}},200,headers);
+  }
+  if(path==="/api/me/jobs" && request.method==="GET") {
+    const user=await sessionUser(request,env);
+    if(!user) return response({error:"Please sign in again."},401,headers);
+    await ensureNovaAuthTables(env);
+    const rows=await env.DB.prepare(`SELECT j.id AS job_id,j.title,j.genre,j.vocal,j.status,j.audio_filename,j.audio_key,j.generated_at,j.updated_at
+      FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id
+      WHERE o.google_sub=? AND j.status='generated' ORDER BY COALESCE(j.generated_at,j.updated_at) DESC LIMIT 200`)
+      .bind(user.google_sub).all();
+    return response({songs:(rows.results||[]).map(j=>({job_id:j.job_id,title:j.title,genre:j.genre,vocal:j.vocal,
+      status:j.status,audio_file:j.audio_filename||"song.mp3",audio_url:j.audio_key?driveDownloadUrl(j.audio_key):null,
+      generated_at:j.generated_at||j.updated_at||""}))},200,headers);
+  }
 
   if(path==="/api/lyrics" && request.method==="POST") {
     if(!env.GEMINI_API_KEY) return response({error:"Mia's AI connection is not configured on the server."},503,headers);
@@ -138,6 +207,12 @@ async function handle(request,env) {
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
         normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
         lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
+    if(request.headers.get("Authorization")) await ensureNovaAuthTables(env);
+    const signedInUser=await sessionUser(request,env);
+    if(signedInUser) {
+      await env.DB.prepare("INSERT INTO nova_job_owners (job_id,google_sub,created_at) VALUES (?,?,?)")
+        .bind(id,signedInUser.google_sub,now).run();
+    }
     return response({job_id:id,access_token:token,status:"awaiting_approval"},201,headers);
   }
 
