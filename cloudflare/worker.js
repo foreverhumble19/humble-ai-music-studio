@@ -30,6 +30,12 @@ async function ownerJob(request, env, id) {
   const hash = await sha256(token);
   return env.DB.prepare("SELECT * FROM jobs WHERE id=? AND owner_token_hash=?").bind(id,hash).first();
 }
+function normalizeDuration(value) {
+  const key=String(value||"Standard").trim().toLowerCase();
+  if(key==="short") return "Short";
+  if(key==="extended") return "Extended";
+  return "Standard";
+}
 function validText(v,max) { return typeof v==="string" && v.trim().length>0 && v.trim().length<=max; }
 function internal(request,env) {
   return !!env.WORKER_TOKEN && request.headers.get("X-Worker-Token")===env.WORKER_TOKEN;
@@ -130,7 +136,7 @@ async function handle(request,env) {
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
       .bind(id,tokenHash,ipHash,title,String(body.idea||"").slice(0,1500),String(body.genre||"Pop").slice(0,80),
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
-        String(body.duration||"Standard").slice(0,20),Math.max(50,Math.min(220,Number(body.bpm)||120)),
+        normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
         lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
     return response({job_id:id,access_token:token,status:"awaiting_approval"},201,headers);
   }
@@ -178,7 +184,7 @@ async function handle(request,env) {
         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,'approved',?,?,?)`)
         .bind(id,tokenHash,"private-test",title,String(body.idea||"").slice(0,1500),
           String(body.genre||"Pop").slice(0,80),String(body.mood||"Energetic").slice(0,80),vocal,
-          String(body.duration||"Standard").slice(0,20),Math.max(50,Math.min(220,Number(body.bpm)||120)),
+          normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
           lyrics,String(body.lyrics_language||"English").slice(0,30),now,now,now).run();
       return response({job_id:id,title,status:"approved",message:"Private test song added to the production queue. It does not use the public daily request allowance."},201,headers);
     }
