@@ -203,7 +203,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <section class="panel page" data-pages="settings" hidden><h2>Production Pipeline</h2><div class="steps"><div class="step"><b>1</b>Idea</div><div class="step"><b>2</b>Lyrics</div><div class="step"><b>3</b>Music</div><div class="step"><b>4</b>Saved</div></div><p class="muted" style="margin-top:16px">Your lyrics must be reviewed and approved before music production.</p></section>
 
 <section class="panel page" data-pages="settings" hidden><h2>Recent Activity</h2><ul class="activity-list" id="activity"><li class="empty">No activity yet. Create your first song project.</li></ul></section>
-<section class="panel page" data-pages="settings" hidden><h2>System Connections</h2><p class="muted">AI lyrics generation and improvement: Connected through Mia’s Cloudflare Gemini backend.</p><p class="muted">ACE-Step: Controlled through the Colab GPU worker.</p><p class="muted">Google Drive: Colab worker saves generated MP3 files to Drive; website library sync is pending.</p><p class="muted">GitHub / Cloudflare: Song submissions and lyric approvals are connected to the production queue. Generated-song synchronization is still pending.</p></section>
+<section class="panel page" data-pages="settings" hidden><h2>System Connections</h2><p class="muted">AI lyrics generation and improvement: Connected through Mia’s Cloudflare Gemini backend.</p><p class="muted">ACE-Step: Controlled through the Colab GPU worker.</p><p class="muted">Google Drive: Colab worker saves generated MP3 files to Drive; completed songs are synced from Cloudflare into My Music.</p><p class="muted">GitHub / Cloudflare: Song submissions, approvals, generation status and completed-song library sync are connected through the production queue.</p></section>
 </div>
 <div class="col">
 <section class="panel page" data-pages="settings" hidden><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
@@ -440,28 +440,62 @@ async function refreshCloudLibrary(){
  if(!status||!list)return;
  status.textContent="Checking completed songs from Cloudflare…";
  try{
-  const linked=state.projects.filter(p=>p.queueJobId&&p.queueAccessToken);
-  const records=await Promise.all(linked.map(async p=>{
+  const linked=state.projects.filter(p=>p.queueJobId);
+  if(!linked.length){
+   cloudSongs=state.projects.filter(p=>p.audioUrl).map(p=>({
+    id:p.queueJobId||p.id,title:p.title,genre:p.genre||"",vocal:p.vocal||"",
+    status:"Generated",audio_file:p.audioFilename||"song.mp3",audio_url:p.audioUrl,
+    generated_at:p.generatedAt||""
+   }));
+   renderCloudLibrary($("search").value);
+   status.textContent=cloudSongs.length
+    ?"Showing "+cloudSongs.length+" previously synced song(s)."
+    :"No queue-linked projects were found in this browser. A completed song needs its original project access token to sync.";
+   return;
+  }
+  const results=await Promise.all(linked.map(async p=>{
+   if(!p.queueAccessToken)return {project:p,error:"Access token is missing from this browser's saved project."};
    try{
     const res=await fetch(QUEUE_API+"/api/jobs/"+encodeURIComponent(p.queueJobId),{
      headers:{"Authorization":"Bearer "+p.queueAccessToken},cache:"no-store"
     });
-    if(!res.ok)return null;
+    if(!res.ok){
+     const body=await res.json().catch(()=>({}));
+     return {project:p,error:"Cloudflare returned HTTP "+res.status+(body.error?": "+body.error:"")};
+    }
     const job=await res.json();
     p.queueStatus=job.status;
-    if(job.status!=="generated"||!job.audio_url)return null;
+    if(job.status!=="generated"||!job.audio_url){
+     return {project:p,pending:true,status:job.status};
+    }
     p.audioUrl=job.audio_url;p.audioFilename=job.audio_filename||"song.mp3";
     p.generatedAt=job.generated_at||job.updated_at||"";
-    return {id:job.job_id,title:job.title||p.title,genre:p.genre||"",vocal:p.vocal||"",
+    p.lyricsStatus="Generated";
+    return {project:p,record:{id:job.job_id,title:job.title||p.title,genre:p.genre||"",vocal:p.vocal||"",
      status:"Generated",audio_file:p.audioFilename||"song.mp3",audio_url:job.audio_url,
-     generated_at:job.generated_at||job.updated_at||""};
-   }catch(_){return null;}
+     generated_at:job.generated_at||job.updated_at||""}};
+   }catch(error){return {project:p,error:error.message||"Network request failed"};}
   }));
-  cloudSongs=records.filter(Boolean).sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
+  const fresh=results.filter(r=>r.record).map(r=>r.record);
+  const cached=results.filter(r=>!r.record&&r.project.audioUrl).map(r=>({
+   id:r.project.queueJobId,title:r.project.title,genre:r.project.genre||"",vocal:r.project.vocal||"",
+   status:"Generated",audio_file:r.project.audioFilename||"song.mp3",audio_url:r.project.audioUrl,
+   generated_at:r.project.generatedAt||""
+  }));
+  cloudSongs=[...fresh,...cached].sort((a,b)=>(b.generated_at||"").localeCompare(a.generated_at||""));
+  renderProjects();
   renderEmployees();
   save();
   renderCloudLibrary($("search").value);
-  status.textContent=cloudSongs.length+" completed song"+(cloudSongs.length===1?"":"s")+" synced from Cloudflare. Last checked "+new Date().toLocaleTimeString()+".";
+  const failures=results.filter(r=>r.error);
+  const pending=results.filter(r=>r.pending);
+  if(failures.length){
+   status.textContent=cloudSongs.length+" song(s) available. "+failures.map(r=>r.project.title+": "+r.error).join(" | ");
+  }else if(pending.length){
+   status.textContent=cloudSongs.length+" completed song(s) synced; "+pending.length+" job(s) are not marked generated yet.";
+  }else{
+   status.textContent=cloudSongs.length+" completed song"+(cloudSongs.length===1?"":"s")+" synced from Cloudflare. Last checked "+new Date().toLocaleTimeString()+".";
+  }
  }catch(error){
   status.textContent="Could not sync completed songs: "+error.message+". Please try Refresh again.";
   if(!cloudSongs.length)list.innerHTML='<li class="empty">Library sync unavailable. Try Refresh again.</li>';
