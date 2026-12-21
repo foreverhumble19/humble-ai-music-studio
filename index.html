@@ -224,6 +224,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 "use strict";
 const KEY="humble-music-studio-v2";
 const QUEUE_API="https://humble-music-queue.foreverhumble19.workers.dev";
+const $=id=>document.getElementById(id);
 const GOOGLE_CLIENT_ID="909418730233-q64i50aeordlu2fkd782m06lrugbrti1.apps.googleusercontent.com";
 const SESSION_KEY="nova-session-v1";
 let novaSession=null;
@@ -261,7 +262,6 @@ async function restoreNovaSession(){
   $("signout").hidden=false;$("google-signin").hidden=true;
  }catch{clearNovaSession();}
 }
-const $=id=>document.getElementById(id);
 let state={projects:[],activity:[],activeReviewId:null,settings:{genre:"K-pop",vocal:"Male",duration:"Standard",mood:"Powerful",bpm:120,language:"English",employees:{alex:true,mia:true,leo:true,sofia:true}}};
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){alert("Browser storage is full. Please export or remove old projects.");}}
