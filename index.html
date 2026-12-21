@@ -116,7 +116,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 @media(max-width:700px){.wrap{padding:0 15px}header{gap:12px;padding:16px 0}.hero{padding:28px 24px;min-height:260px}.hero-art{width:110px;height:150px;flex-basis:110px}.disc{width:110px;height:110px}.disc:before{width:42px;height:42px;border-width:5px}.soundwave{transform:scale(.75)}.panel{padding:18px}.hero h2{font-size:32px}}
 @media(max-width:480px){.hero-art{display:none}nav{width:auto}nav a{padding:8px 10px}.brand{gap:8px}.logo{width:38px;height:38px}}
 
-.account-area{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:flex-end;flex:0 0 auto;width:auto;margin-left:auto;padding:0;border:0}
+.library-tools{display:grid;grid-template-columns:2fr repeat(4,minmax(0,1fr));gap:9px;margin:16px 0}.library-tools input,.library-tools select{min-width:0;font-size:12px;padding:10px}.song-main{min-width:0;flex:1}.song-actions{align-items:center}.favorite-btn{min-width:38px}.favorite-btn[aria-pressed="true"]{color:#ff91b5;border-color:#a84d70;background:#3a1828}@media(max-width:760px){.library-tools{grid-template-columns:1fr 1fr}.library-tools input{grid-column:1/-1}}@media(max-width:420px){.library-tools{grid-template-columns:1fr}}\n.account-area{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:flex-end;flex:0 0 auto;width:auto;margin-left:auto;padding:0;border:0}
 .account-area #google-signin{display:flex;align-items:center;justify-content:center;min-height:42px;padding:3px;background:#0d1d16;border:1px solid #294735;border-radius:13px;box-shadow:0 5px 18px rgba(0,0,0,.16)}
 .account-area #account-status{font-size:12px;max-width:210px;overflow-wrap:anywhere;color:#a8c4b3;text-align:right}
 .account-area #signout{padding:8px 13px;white-space:nowrap}
@@ -216,7 +216,17 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 </div>
 <div class="col">
 <section class="panel page" data-pages="settings" hidden><h2>♫ Music Library</h2><input id="search" type="search" placeholder="Search your projects..." aria-label="Search projects"><ul class="songs" id="songs"><li class="empty">Your projects will appear here.</li></ul></section>
-<section class="panel page library-panel" data-pages="library" id="generated-library"><div class="row" style="justify-content:space-between;align-items:center"><div><div class="section-kicker">YOUR COLLECTION</div><h2>My Music</h2></div><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div><p class="muted" id="cloud-library-status" style="font-size:12px">Loading your generated songs…</p><ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul></section>
+<section class="panel page library-panel" data-pages="library" id="generated-library">
+<div class="row" style="justify-content:space-between;align-items:center"><div><div class="section-kicker">YOUR COLLECTION</div><h2>My Music</h2></div><div class="row"><button class="btn" id="create-playlist" type="button">＋ New playlist</button><button class="btn" id="refresh-library" type="button">↻ Refresh</button></div></div>
+<p class="muted" id="cloud-library-status" style="font-size:12px">Loading your generated songs…</p>
+<div class="library-tools">
+<input id="cloud-search" type="search" placeholder="Search your songs…" aria-label="Search generated songs">
+<select id="genre-filter" aria-label="Filter by genre"><option value="">All genres</option></select>
+<select id="vocal-filter" aria-label="Filter by vocals"><option value="">All vocals</option></select>
+<select id="playlist-filter" aria-label="Filter by playlist"><option value="">All songs</option><option value="__favorites">♥ Favorites</option></select>
+<select id="sort-library" aria-label="Sort songs"><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title">Title A–Z</option></select>
+</div>
+<ul class="songs" id="cloud-songs"><li class="empty">Loading generated songs…</li></ul></section>
 <section class="panel page" data-pages="settings" hidden><h2>Storage Information</h2><p id="project-count">0 projects saved in this browser.</p><p class="muted" style="font-size:12px;margin-top:8px">This count is for projects saved in this browser. Generated songs are listed separately and can be downloaded here.</p></section>
 <section class="panel page" data-pages="approval" hidden id="lyrics-review"><h2>♫ Lyrics Review — Your Approval</h2><p class="muted">Select a song from your library to review and edit its lyrics.</p><div id="review-content"><p class="empty">No song selected. Click Review on a project in your Music Library.</p></div></section>
 <section class="panel page" data-pages="approval" hidden id="composition-panel"><h2>♫ Leo — Composition Preparation</h2><p class="muted">Leo prepares your approved lyrics and music settings for song creation.</p><div id="composition-content"><p class="empty">Select an approved song to begin.</p></div></section>
@@ -447,11 +457,30 @@ $("songs").addEventListener("click",function(e){
 const CLOUD_REPO="foreverhumble19/humble-ai-music-studio";
 let cloudSongs=[];
 let workerSnapshot={state:"unknown",detail:""};
-function renderCloudLibrary(query){
+const LIBRARY_PREFS_KEY="nova-library-preferences-v1";
+let libraryPrefs={favorites:[],playlists:{},playlistNames:[]};
+try{const saved=JSON.parse(localStorage.getItem(LIBRARY_PREFS_KEY)||"{}");libraryPrefs={...libraryPrefs,...saved};}catch{}
+function saveLibraryPrefs(){try{localStorage.setItem(LIBRARY_PREFS_KEY,JSON.stringify(libraryPrefs));}catch{}}
+function populateLibraryFilters(){
+ const genres=[...new Set(cloudSongs.map(p=>p.genre).filter(Boolean))].sort();
+ const vocals=[...new Set(cloudSongs.map(p=>p.vocal).filter(Boolean))].sort();
+ const genre=$("genre-filter"),vocal=$("vocal-filter"),playlist=$("playlist-filter");
+ const keepGenre=genre.value,keepVocal=vocal.value,keepPlaylist=playlist.value;
+ genre.innerHTML='<option value="">All genres</option>'+genres.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join("");
+ vocal.innerHTML='<option value="">All vocals</option>'+vocals.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join("");
+ playlist.innerHTML='<option value="">All songs</option><option value="__favorites">♥ Favorites</option>'+libraryPrefs.playlistNames.map(x=>'<option value="'+escapeHTML(x)+'">'+escapeHTML(x)+'</option>').join("");
+ genre.value=genres.includes(keepGenre)?keepGenre:"";vocal.value=vocals.includes(keepVocal)?keepVocal:"";playlist.value=keepPlaylist==="__favorites"||libraryPrefs.playlistNames.includes(keepPlaylist)?keepPlaylist:"";
+}
+function renderCloudLibrary(){
  const list=$("cloud-songs");if(!list)return;
- const q=(query||"").toLowerCase();
- const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file,p.mood,p.duration,p.bpm,p.lyrics,p.lyrics_language].join(" ").toLowerCase().includes(q));
- if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
+ const q=$("cloud-search").value.toLowerCase().trim(),genre=$("genre-filter").value,vocal=$("vocal-filter").value,playlist=$("playlist-filter").value,sort=$("sort-library").value;
+ let items=cloudSongs.filter(p=>{
+  const text=[p.title,p.genre,p.vocal,p.status,p.audio_file,p.mood,p.duration,p.bpm,p.lyrics,p.lyrics_language].join(" ").toLowerCase();
+  const favorite=libraryPrefs.favorites.includes(String(p.id));
+  return (!q||text.includes(q))&&(!genre||p.genre===genre)&&(!vocal||p.vocal===vocal)&&(playlist==="__favorites"?favorite:!playlist||libraryPrefs.playlists[String(p.id)]===playlist);
+ });
+ items.sort((a,b)=>sort==="title"?String(a.title||"").localeCompare(String(b.title||"")):sort==="oldest"?String(a.generated_at||"").localeCompare(String(b.generated_at||"")):String(b.generated_at||"").localeCompare(String(a.generated_at||"")));
+ if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No songs match these filters.':'No generated songs have been recorded yet.')+'</li>';return;}
  list.innerHTML=items.map((p,index)=>{
   const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
   const driveId=p.audio_url?((p.audio_url.match(/[?&]id=([^&]+)/)||[])[1]||""):"";
@@ -464,7 +493,11 @@ function renderCloudLibrary(query){
    : '<span class="song-info">Download is being prepared for this song.</span>';
   const metadata=[p.genre,p.vocal,p.duration,p.bpm?(p.bpm+" BPM"):"",p.mood].filter(Boolean).join(" • ");
   const lyrics=p.lyrics?'<details class="song-details"><summary>Song details &amp; lyrics</summary><div class="song-info">'+escapeHTML(metadata)+(p.lyrics_language?' • '+escapeHTML(p.lyrics_language):"")+'</div><pre>'+escapeHTML(p.lyrics)+'</pre></details>':(metadata?'<div class="song-info">'+escapeHTML(metadata)+'</div>':"");
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+action+'</div></li>';
+  const favorite=libraryPrefs.favorites.includes(String(p.id));
+  const currentPlaylist=libraryPrefs.playlists[String(p.id)]||"";
+  const playlistControl='<select aria-label="Add '+escapeHTML(p.title)+' to playlist" data-song-playlist="'+escapeHTML(p.id)+'" style="max-width:150px;padding:7px;font-size:11px"><option value="">No playlist</option>'+libraryPrefs.playlistNames.map(x=>'<option value="'+escapeHTML(x)+'" '+(x===currentPlaylist?'selected':'')+'>'+escapeHTML(x)+'</option>').join("")+'</select>';
+  const favoriteButton='<button class="btn favorite-btn" type="button" data-favorite="'+escapeHTML(p.id)+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from':'Add to')+' favorites">'+(favorite?'♥':'♡')+'</button>';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+action+'</div></li>';
  }).join("");
 
 }
@@ -478,7 +511,7 @@ async function refreshCloudLibrary(){
    if(accountRes.status===401){clearNovaSession();throw new Error("Please sign in again to view your private music library.");}
    const accountData=await accountRes.json().catch(()=>({}));
    if(!accountRes.ok)throw new Error(accountData.error||"Could not load your private music library.");
-   cloudSongs=accountData.songs||[];renderCloudLibrary($("search").value);
+   cloudSongs=accountData.songs||[];populateLibraryFilters();renderCloudLibrary();
    status.textContent=cloudSongs.length+" song(s) saved to your account.";return;
   }
   const linked=state.projects.filter(p=>p.queueJobId);
@@ -488,7 +521,7 @@ async function refreshCloudLibrary(){
     status:"Generated",audio_file:p.audioFilename||"song.mp3",audio_url:p.audioUrl,
     generated_at:p.generatedAt||""
    }));
-   renderCloudLibrary($("search").value);
+   populateLibraryFilters();renderCloudLibrary();
    status.textContent=cloudSongs.length
     ?"Showing "+cloudSongs.length+" previously synced song(s)."
     :"No queue-linked projects were found in this browser. A completed song needs its original project access token to sync.";
@@ -543,7 +576,7 @@ async function refreshCloudLibrary(){
  }
 }
 $("refresh-library").addEventListener("click",refreshCloudLibrary);
-$("search").addEventListener("input",renderProjects);
+$("search").addEventListener("input",renderProjects);\n["cloud-search","genre-filter","vocal-filter","playlist-filter","sort-library"].forEach(id=>$(id).addEventListener(id==="cloud-search"?"input":"change",renderCloudLibrary));\n$("cloud-songs").addEventListener("click",e=>{const b=e.target.closest("[data-favorite]");if(!b)return;const id=String(b.dataset.favorite);libraryPrefs.favorites=libraryPrefs.favorites.includes(id)?libraryPrefs.favorites.filter(x=>x!==id):[...libraryPrefs.favorites,id];saveLibraryPrefs();renderCloudLibrary();});\n$("cloud-songs").addEventListener("change",e=>{const select=e.target.closest("[data-song-playlist]");if(!select)return;const id=String(select.dataset.songPlaylist);if(select.value)libraryPrefs.playlists[id]=select.value;else delete libraryPrefs.playlists[id];saveLibraryPrefs();renderCloudLibrary();});\n$("create-playlist").addEventListener("click",()=>{const name=prompt("Name your playlist:");if(!name||!name.trim())return;const clean=name.trim().slice(0,40);if(!libraryPrefs.playlistNames.includes(clean))libraryPrefs.playlistNames.push(clean);saveLibraryPrefs();populateLibraryFilters();$("playlist-filter").value=clean;renderCloudLibrary();});
 
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
