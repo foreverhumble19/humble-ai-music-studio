@@ -31,7 +31,7 @@ async function sessionHash(token, env) {
   return sha256(token + ":" + env.NOVA_SESSION_SECRET);
 }
 async function sessionUser(request, env) {
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "");
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!token || !env.NOVA_SESSION_SECRET) return null;
   const hash = await sessionHash(token, env);
   return env.DB.prepare(`SELECT u.google_sub,u.email,u.name
@@ -205,6 +205,7 @@ async function handle(request,env) {
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
         normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
         lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
+    await ensureNovaAuthTables(env);
     const signedInUser=await sessionUser(request,env);
     if(signedInUser) {
       await ensureNovaAuthTables(env);
