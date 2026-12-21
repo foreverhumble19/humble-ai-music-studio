@@ -205,10 +205,9 @@ async function handle(request,env) {
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
         normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
         lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
-    await ensureNovaAuthTables(env);
+    if(request.headers.get("Authorization")) await ensureNovaAuthTables(env);
     const signedInUser=await sessionUser(request,env);
     if(signedInUser) {
-      await ensureNovaAuthTables(env);
       await env.DB.prepare("INSERT INTO nova_job_owners (job_id,google_sub,created_at) VALUES (?,?,?)")
         .bind(id,signedInUser.google_sub,now).run();
     }
