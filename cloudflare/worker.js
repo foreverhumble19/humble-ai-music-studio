@@ -110,11 +110,12 @@ async function handle(request,env) {
     const user=await sessionUser(request,env);
     if(!user) return response({error:"Please sign in again."},401,headers);
     await ensureNovaAuthTables(env);
-    const rows=await env.DB.prepare(`SELECT j.id AS job_id,j.title,j.genre,j.vocal,j.status,j.audio_filename,j.audio_key,j.generated_at,j.updated_at
+    const rows=await env.DB.prepare(`SELECT j.id AS job_id,j.title,j.genre,j.vocal,j.mood,j.duration,j.bpm,j.lyrics,j.lyrics_language,j.status,j.audio_filename,j.audio_key,j.generated_at,j.updated_at
       FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id
       WHERE o.google_sub=? AND j.status='generated' ORDER BY COALESCE(j.generated_at,j.updated_at) DESC LIMIT 200`)
       .bind(user.google_sub).all();
     return response({songs:(rows.results||[]).map(j=>({job_id:j.job_id,title:j.title,genre:j.genre,vocal:j.vocal,
+      mood:j.mood||"",duration:j.duration||"",bpm:j.bpm||null,lyrics:j.lyrics||"",lyrics_language:j.lyrics_language||"",
       status:j.status,audio_file:j.audio_filename||"song.mp3",audio_url:j.audio_key?driveDownloadUrl(j.audio_key):null,
       generated_at:j.generated_at||j.updated_at||""}))},200,headers);
   }
