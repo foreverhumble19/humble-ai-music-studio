@@ -12,6 +12,7 @@ function cors(request, env) {
     "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
     "access-control-allow-headers": "Content-Type,Authorization,X-Worker-Token",
     "access-control-max-age": "86400",
+    "access-control-expose-headers": "Content-Length,Content-Range,Accept-Ranges",
     "vary": "Origin"
   };
 }
@@ -73,6 +74,36 @@ async function handle(request,env) {
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   const url=new URL(request.url), path=url.pathname;
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
+
+  // Stream public-link MP3s through Nova so the site can use its own audio controls.
+  const libraryAudioMatch=path.match(/^\\/api\\/library\\/audio\\/([A-Za-z0-9_-]{10,})$/);
+  if(libraryAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
+    const fileId=libraryAudioMatch[1];
+    const upstreamHeaders=new Headers();
+    const range=request.headers.get("Range");
+    if(range) upstreamHeaders.set("Range",range);
+    let upstream;
+    try {
+      upstream=await fetch("https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId),{
+        method:request.method,headers:upstreamHeaders,redirect:"follow"
+      });
+    } catch {
+      return response({error:"Could not reach the stored audio file."},502,headers);
+    }
+    if(!upstream.ok && upstream.status!==206) return response({error:"The stored audio file is unavailable."},upstream.status===404?404:502,headers);
+    const audioHeaders=new Headers(headers);
+    audioHeaders.set("content-type","audio/mpeg");
+    audioHeaders.set("content-disposition","inline; filename=\"nova-audio.mp3\"");
+    audioHeaders.set("cache-control","private, max-age=300");
+    audioHeaders.set("accept-ranges",upstream.headers.get("accept-ranges")||"bytes");
+    for(const name of ["content-length","content-range"]) {
+      const value=upstream.headers.get(name);
+      if(value) audioHeaders.set(name,value);
+    }
+    return new Response(request.method==="HEAD"?null:upstream.body,{
+      status:upstream.status===206?206:200,headers:audioHeaders
+    });
+  }
 
 
   if(path==="/api/auth/google" && request.method==="POST") {
