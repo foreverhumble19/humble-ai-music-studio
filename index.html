@@ -452,7 +452,7 @@ function renderCloudLibrary(query){
   const driveId=p.audio_url?((p.audio_url.match(/[?&]id=([^&]+)/)||[])[1]||""):"";
   const previewUrl=driveId?"https://drive.google.com/file/d/"+encodeURIComponent(decodeURIComponent(driveId))+"/preview":"";
   const audio=previewUrl
-   ? '<iframe class="library-audio" style="width:min(100%,360px);height:80px;border:0;border-radius:10px" src="'+previewUrl+'" title="Preview '+escapeHTML(p.title)+'" allow="autoplay" loading="lazy"></iframe>'
+   ? '<div class="library-player-shell" style="width:min(100%,360px);height:80px;overflow:hidden;border:1px solid rgba(255,255,255,.08);border-radius:12px;background:#111a18;box-shadow:0 5px 18px rgba(0,0,0,.16)"><iframe class="library-audio" style="display:block;width:420px;height:80px;border:0;border-radius:12px" src="'+previewUrl+'" title="Audio preview for '+escapeHTML(p.title)+'" allow="autoplay" loading="lazy"></iframe></div>'
    : '<span class="song-info">Audio preview is not ready yet. Use Download MP3 if available.</span>';
   const action=p.audio_url
    ? '<a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
