@@ -119,13 +119,13 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="wrap">
 <header>
   <div class="brand"><div class="logo">♫</div><div><h1>Nova <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
-  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
-  <div class="status"><span class="dot"></span>Music studio</div>
+  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
+  <div class="status"><span class="dot"></span>Your music workspace</div>
 </header>
-<section class="panel worker-strip" id="gpu-worker">
+<section class="panel worker-strip page" data-pages="home" id="gpu-worker">
 <h2>♫ Music Creation Status</h2>
 <p class="muted">See when your songs are ready to create.</p>
-<div class="review-status" id="worker-status"><strong>Checking worker…</strong></div>
+<div class="review-status" id="worker-status"><strong>Checking music status…</strong></div>
 <p class="muted" id="worker-detail" style="font-size:12px">Live music creation status</p>
 <div class="row" style="margin-top:12px">
 <button class="btn" id="refresh-worker" type="button">Refresh status</button>
@@ -196,7 +196,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="row" style="margin-top:16px"><button class="primary" type="submit">Save Settings</button><button class="btn" type="button" id="reset-settings">Restore defaults</button></div>
 <p class="error" id="settings-error" role="alert"></p><p class="approval" id="settings-saved" hidden>Settings saved. Your new song requests will use these defaults.</p>
 </form>
-<section class="panel" style="margin-top:18px"><h2>Google Drive Storage</h2><p class="muted" style="font-size:12px">Your music files are organized into these collections.</p><ul class="songs"><li class="song"><span>Songs</span><span class="song-info">Generated MP3 files</span></li><li class="song"><span>Instrumentals</span><span class="song-info">Instrumental tracks</span></li><li class="song"><span>Song Packages</span><span class="song-info">Lyrics and production packages</span></li><li class="song"><span>Published Songs</span><span class="song-info">Final published releases</span></li><li class="song"><span>Logs</span><span class="song-info">Production logs</span></li></ul><p class="muted" style="font-size:12px">Your finished tracks and song details are saved to your music storage.</p></section>
+<section class="panel" style="margin-top:18px"><h2>♫ Your Music Collection</h2><p class="muted" style="font-size:12px">Your creations are organized so they are easy to find.</p><ul class="songs"><li class="song"><span>Songs</span><span class="song-info">Finished tracks</span></li><li class="song"><span>Instrumentals</span><span class="song-info">Music without vocals</span></li><li class="song"><span>Song Details</span><span class="song-info">Lyrics and creative notes</span></li><li class="song"><span>Published</span><span class="song-info">Release-ready songs</span></li></ul><p class="muted" style="font-size:12px">You can listen to and download completed songs in My Music.</p></section>
 </section>
 </div>
 <div class="col">
@@ -530,7 +530,7 @@ $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
 refreshCloudLibrary();
-function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=false;document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
+function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
 applyStudioSettings();updateLyricsFields();render();showPage();
