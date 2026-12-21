@@ -113,6 +113,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 @media(max-width:700px){.wrap{padding:0 15px}header{gap:12px;padding:16px 0}.hero{padding:28px 24px;min-height:260px}.hero-art{width:110px;height:150px;flex-basis:110px}.disc{width:110px;height:110px}.disc:before{width:42px;height:42px;border-width:5px}.soundwave{transform:scale(.75)}.panel{padding:18px}.hero h2{font-size:32px}}
 @media(max-width:480px){.hero-art{display:none}nav{width:auto}nav a{padding:8px 10px}.brand{gap:8px}.logo{width:38px;height:38px}}
 
+.account-area{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}.account-area #account-status{font-size:11px;max-width:190px;overflow-wrap:anywhere}@media(max-width:700px){.account-area{width:100%;justify-content:flex-start}}
 </style>
 </head>
 <body>
@@ -120,7 +121,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <header>
   <div class="brand"><div class="logo">♫</div><div><h1>Nova <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
   <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
-  <div class="status"><span class="dot"></span>Your music workspace</div>
+  <div class="account-area"><div id="google-signin"></div><span id="account-status" class="muted">Sign in to save your music</span><button class="btn" id="signout" type="button" hidden>Sign out</button></div>
 </header>
 <section class="panel worker-strip page" data-pages="home" id="gpu-worker">
 <h2>♫ Music Creation Status</h2>
@@ -217,11 +218,49 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <footer>Nova Music Studio • Make music your way</footer>
 </div>
 
+<script src="https://accounts.google.com/gsi/client" async defer onload="window.novaGoogleLoaded&&window.novaGoogleLoaded()"></script>
 <script>
 (function(){
 "use strict";
 const KEY="humble-music-studio-v2";
 const QUEUE_API="https://humble-music-queue.foreverhumble19.workers.dev";
+const GOOGLE_CLIENT_ID="909418730233-q64i50aeordlu2fkd782m06lrugbrti1.apps.googleusercontent.com";
+const SESSION_KEY="nova-session-v1";
+let novaSession=null;
+try{novaSession=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{novaSession=null;}
+function sessionHeaders(extra={}){return novaSession?.token?{...extra,Authorization:"Bearer "+novaSession.token}:extra;}
+function clearNovaSession(){novaSession=null;localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;}
+async function handleGoogleCredential(result){
+ const status=$("account-status");status.textContent="Signing in…";
+ try{
+  const res=await fetch(QUEUE_API+"/api/auth/google",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({credential:result.credential})});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok)throw new Error(data.error||"Google sign-in failed.");
+  novaSession={token:data.session_token,expires_at:data.expires_at,user:data.user};
+  localStorage.setItem(SESSION_KEY,JSON.stringify(novaSession));
+  status.textContent="Signed in as "+(data.user?.email||"your Google account");
+  $("signout").hidden=false;$("google-signin").hidden=true;
+  await refreshCloudLibrary();
+ }catch(error){status.textContent=error.message||"Sign-in failed. Please try again.";}
+}
+function renderGoogleSignIn(){
+ if(!window.google?.accounts?.id)return;
+ window.google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:handleGoogleCredential});
+ window.google.accounts.id.renderButton($("google-signin"),{theme:"outline",size:"medium",shape:"pill",text:"signin_with"});
+}
+window.novaGoogleLoaded=renderGoogleSignIn;
+if(window.google?.accounts?.id)renderGoogleSignIn();
+$("signout").addEventListener("click",()=>{clearNovaSession();window.google?.accounts?.id?.disableAutoSelect();refreshCloudLibrary();});
+async function restoreNovaSession(){
+ if(!novaSession?.token)return;
+ try{
+  const res=await fetch(QUEUE_API+"/api/me",{headers:sessionHeaders(),cache:"no-store"});
+  if(!res.ok)throw new Error("expired");
+  const data=await res.json();
+  $("account-status").textContent="Signed in as "+(data.user?.email||novaSession.user?.email||"your Google account");
+  $("signout").hidden=false;$("google-signin").hidden=true;
+ }catch{clearNovaSession();}
+}
 const $=id=>document.getElementById(id);
 let state={projects:[],activity:[],activeReviewId:null,settings:{genre:"K-pop",vocal:"Male",duration:"Standard",mood:"Powerful",bpm:120,language:"English",employees:{alex:true,mia:true,leo:true,sofia:true}}};
 try{const saved=JSON.parse(localStorage.getItem(KEY));if(saved&&Array.isArray(saved.projects)){state={...state,...saved};}}catch(e){console.error("Could not load saved projects:",e);}
@@ -372,8 +411,9 @@ $("song-form").addEventListener("submit",async function(e){
  $("error").textContent="";
  button.disabled=true;button.textContent="Sending your song for review…";
  try{
+  if(!novaSession?.token)throw new Error("Please sign in with Google before submitting a song.");
   const payload={title,idea:$("idea").value.trim(),genre:$("genre").value,vocal,duration:$("duration").value,bpm,mood:$("mood").value,lyrics,lyrics_language:$("lyrics-language").value};
-  const response=await fetch(QUEUE_API+"/api/jobs",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+  const response=await fetch(QUEUE_API+"/api/jobs",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"Queue request failed (HTTP "+response.status+").");
   const p={id:data.job_id,queueJobId:data.job_id,queueAccessToken:data.access_token,title,idea:payload.idea,genre:payload.genre,vocal,duration:payload.duration,bpm,mood:payload.mood,lyricsMode,lyricsLanguage:payload.lyrics_language,lyrics,lyricsApproved:false,lyricsStatus:"Waiting for your approval",queueStatus:data.status,lyricsRequest:"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
@@ -440,6 +480,14 @@ async function refreshCloudLibrary(){
  if(!status||!list)return;
  status.textContent="Checking your saved songs…";
  try{
+  if(novaSession?.token){
+   const accountRes=await fetch(QUEUE_API+"/api/me/jobs",{headers:sessionHeaders(),cache:"no-store"});
+   if(accountRes.status===401){clearNovaSession();throw new Error("Please sign in again to view your private music library.");}
+   const accountData=await accountRes.json().catch(()=>({}));
+   if(!accountRes.ok)throw new Error(accountData.error||"Could not load your private music library.");
+   cloudSongs=accountData.songs||[];renderCloudLibrary($("search").value);
+   status.textContent=cloudSongs.length+" song(s) saved to your account.";return;
+  }
   const linked=state.projects.filter(p=>p.queueJobId);
   if(!linked.length){
    cloudSongs=state.projects.filter(p=>p.audioUrl).map(p=>({
@@ -529,7 +577,7 @@ async function refreshWorkerStatus(){
 $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
-refreshCloudLibrary();
+restoreNovaSession().finally(()=>refreshCloudLibrary());
 function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
