@@ -37,6 +37,9 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{text-align:center;font-size:12px;color:var(--muted)}.step b{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 7px;border:2px solid var(--line);border-radius:50%;color:var(--green)}
 .activity-list,.songs{list-style:none;padding:0;margin:0}.activity-list li,.song{padding:11px 0;border-top:1px solid #174b37;display:flex;justify-content:space-between;gap:10px;align-items:center}
 .song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}\n.song-main{min-width:0;flex:1}.library-audio{display:block;width:min(100%,360px);height:38px;margin-top:10px}.library-panel .song{gap:14px;align-items:center}.library-panel .song-actions{align-self:center}
+.song-details{margin:9px 0 4px;color:#a8bdb1;font-size:12px}
+.song-details summary{cursor:pointer;color:#7be5ad;font-weight:700}
+.song-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;margin:9px 0 0;padding:12px;border:1px solid #294735;border-radius:10px;background:#091710;color:#e4f3e9;font:12px/1.6 "Segoe UI",system-ui,sans-serif}
 .row{display:flex;gap:8px;flex-wrap:wrap}footer{text-align:center;color:var(--muted);font-size:12px;padding:24px}
 .choice{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid #174b37;border-radius:10px;background:var(--field);cursor:pointer}
 .choice input{width:auto;margin-top:4px;accent-color:var(--green)}.choice strong{display:block;color:var(--white)}.choice small{display:block;color:var(--muted);font-weight:400}
@@ -442,7 +445,7 @@ let workerSnapshot={state:"unknown",detail:""};
 function renderCloudLibrary(query){
  const list=$("cloud-songs");if(!list)return;
  const q=(query||"").toLowerCase();
- const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file].join(" ").toLowerCase().includes(q));
+ const items=cloudSongs.filter(p=>[p.title,p.genre,p.vocal,p.status,p.audio_file,p.mood,p.duration,p.bpm,p.lyrics,p.lyrics_language].join(" ").toLowerCase().includes(q));
  if(!items.length){list.innerHTML='<li class="empty">'+(cloudSongs.length?'No generated songs match your search.':'No generated songs have been recorded yet.')+'</li>';return;}
  list.innerHTML=items.map((p,index)=>{
   const date=p.generated_at?new Date(p.generated_at).toLocaleString():"";
@@ -453,7 +456,9 @@ function renderCloudLibrary(query){
   const action=p.audio_url
    ? '<button class="btn library-play" type="button" data-audio-target="'+audioId+'">▶ Play</button><a class="btn" style="text-decoration:none" href="'+escapeHTML(p.audio_url)+'" download="'+escapeHTML(p.audio_file||"song.mp3")+'" target="_blank" rel="noopener">⬇ Download MP3</a>'
    : '<span class="song-info">Download is being prepared for this song.</span>';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+audio+'</div><div class="song-actions">'+action+'</div></li>';
+  const metadata=[p.genre,p.vocal,p.duration,p.bpm?(p.bpm+" BPM"):"",p.mood].filter(Boolean).join(" • ");
+  const lyrics=p.lyrics?'<details class="song-details"><summary>Song details &amp; lyrics</summary><div class="song-info">'+escapeHTML(metadata)+(p.lyrics_language?' • '+escapeHTML(p.lyrics_language):"")+'</div><pre>'+escapeHTML(p.lyrics)+'</pre></details>':(metadata?'<div class="song-info">'+escapeHTML(metadata)+'</div>':"");
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+action+'</div></li>';
  }).join("");
  list.querySelectorAll(".library-play").forEach(button=>{
   button.addEventListener("click",async()=>{
