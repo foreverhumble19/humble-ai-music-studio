@@ -76,7 +76,7 @@ async function handle(request,env) {
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
 
   // Stream public-link MP3s through Nova so the site can use its own audio controls.
-  const libraryAudioMatch=path.match(/^\\/api\\/library\\/audio\\/([A-Za-z0-9_-]{10,})$/);
+  const libraryAudioMatch=path.match(/^\/api\/library\/audio\/([A-Za-z0-9_-]{10,})$/);
   if(libraryAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
     const fileId=libraryAudioMatch[1];
     const upstreamHeaders=new Headers();
