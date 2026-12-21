@@ -429,7 +429,7 @@ $("sound-preset").addEventListener("change",function(){
  const preset=soundPresets[this.value];if(!preset)return;
  $("genre").value=preset.genre;$("mood").value=preset.mood;$("bpm").value=preset.bpm;$("vocal").value=preset.vocal;
  const current=$("idea").value.trim();
- $("idea").value=current?current+"\\n\\n"+preset.idea:preset.idea;
+ $("idea").value=current?current+"\n\n"+preset.idea:preset.idea;
 });
 $("song-form").addEventListener("submit",async function(e){
  e.preventDefault();
