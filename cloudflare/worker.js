@@ -47,7 +47,8 @@ async function ensureNovaAuthTables(env) {
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_job_owners_user ON nova_job_owners(google_sub)")
   ]);
 }
-\nasync function ownerJob(request, env, id) {
+
+async function ownerJob(request, env, id) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i,"");
   if (!token) return null;
   const hash = await sha256(token);
@@ -117,7 +118,8 @@ async function handle(request,env) {
       status:j.status,audio_file:j.audio_filename||"song.mp3",audio_url:j.audio_key?driveDownloadUrl(j.audio_key):null,
       generated_at:j.generated_at||j.updated_at||""}))},200,headers);
   }
-\n  if(path==="/api/lyrics" && request.method==="POST") {
+
+  if(path==="/api/lyrics" && request.method==="POST") {
     if(!env.GEMINI_API_KEY) return response({error:"Mia's AI connection is not configured on the server."},503,headers);
     let body; try { body=await request.json(); } catch { return response({error:"Invalid JSON"},400,headers); }
     const mode=String(body.mode||"");
