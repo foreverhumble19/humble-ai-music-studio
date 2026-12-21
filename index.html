@@ -160,10 +160,11 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
-<label>Song idea / description<textarea id="idea" maxlength="1000" placeholder="Describe the song you want to create..."></textarea></label>
+<label>Song idea / production direction<textarea id="idea" maxlength="1000" placeholder="Describe the song, its hook, energy, instruments, and vocal delivery..."></textarea><span class="muted" style="font-size:11px">Tip: describe the chorus hook, rhythm, instruments, and vocal character. The sound preset below can give you a starting point.</span></label>
+<label>Quick sound preset<select id="sound-preset"><option value="">Choose a starting point (optional)</option><option value="kpop-anthem">K-pop anthem — bold, catchy, performance-ready</option><option value="dark-edm">Dark EDM — intense, futuristic, heavy drops</option><option value="pop-rnb">Pop R&amp;B — smooth, melodic, emotional</option><option value="pop-rock">Pop rock — energetic, anthemic guitars</option><option value="cinematic">Cinematic — dramatic, powerful soundtrack</option><option value="ballad">Emotional ballad — intimate, soaring vocals</option></select></label>
 <div class="two">
 <label>Genre<select id="genre"><option>K-pop</option><option>Pop</option><option>Rock</option><option>R&amp;B</option><option>EDM</option><option>Hip-hop</option><option>Ballad</option><option>Cinematic</option><option>Other</option></select></label>
-<label>Vocals<select id="vocal"><option>Male</option><option>Female</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
+<label>Vocal arrangement<select id="vocal"><option>Male</option><option>Female</option><option>Male group vocals</option><option>Mixed group vocals</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
 <label>BPM<input id="bpm" type="number" min="50" max="220" value="120"></label>
 <label>Duration<select id="duration"><option value="Standard">Standard — about 3 minutes</option><option value="Short">Short — 1–2 minutes</option><option value="Extended">Extended — 3–4 minutes</option></select></label>
 </div>
@@ -189,7 +190,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <form id="studio-settings-form">
 <div class="two">
 <label>Default genre<select id="setting-genre"><option>K-pop</option><option>Pop</option><option>Rock</option><option>R&amp;B</option><option>EDM</option><option>Hip-hop</option><option>Ballad</option><option>Cinematic</option><option>Other</option></select></label>
-<label>Default vocals<select id="setting-vocal"><option>Male</option><option>Female</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
+<label>Default vocal arrangement<select id="setting-vocal"><option>Male</option><option>Female</option><option>Male group vocals</option><option>Mixed group vocals</option><option>Male and Female duet</option><option>Instrumental</option></select></label>
 <label>Default duration<select id="setting-duration"><option value="Standard">Standard — about 3 minutes</option><option value="Short">Short — 1–2 minutes</option><option value="Extended">Extended — 3–4 minutes</option></select></label>
 <label>Default mood<select id="setting-mood"><option>Happy</option><option>Emotional</option><option>Powerful</option><option>Calm</option><option>Inspirational</option><option>Dramatic</option></select></label>
 <label>Default BPM<input id="setting-bpm" type="number" min="50" max="220" value="120"></label>
@@ -415,6 +416,20 @@ $("mia-generate").addEventListener("click",async()=>{
   addActivity(mode==="improve"?"Mia improved the draft lyrics: "+title:"Mia generated original lyrics: "+title);save();
  }catch(error){if(mode==="generate"){miaGenerationInProgress=false;showMiaLyrics=true;updateLyricsFields();}$("mia-error").textContent=error.message;}
  finally{if(mode==="generate")miaGenerationInProgress=false;button.disabled=false;button.textContent=mode==="improve"?"✦ Ask Mia to improve my lyrics":"♫ Ask Mia to generate lyrics";}
+});
+const soundPresets={
+ "kpop-anthem":{genre:"K-pop",mood:"Powerful",bpm:124,vocal:"Male group vocals",idea:"Create a high-energy K-pop anthem with a memorable repeated chorus hook, tight rhythmic verses, confident rap sections, polished synth layers, punchy drums, and a huge final chorus."},
+ "dark-edm":{genre:"EDM",mood:"Dramatic",bpm:128,vocal:"Male",idea:"Create a dark futuristic EDM track with a tense atmospheric intro, driving four-on-the-floor rhythm, deep bass, sharp synth stabs, a strong melodic topline, and an explosive drop."},
+ "pop-rnb":{genre:"R&B",mood:"Emotional",bpm:96,vocal:"Male",idea:"Create a smooth modern pop-R&B track with warm bass, crisp restrained drums, expressive melodic phrasing, layered harmonies, and a memorable emotional chorus."},
+ "pop-rock":{genre:"Rock",mood:"Inspirational",bpm:136,vocal:"Male group vocals",idea:"Create an energetic pop-rock anthem with live-feeling drums, bright electric guitars, driving bass, dynamic verses, and a soaring sing-along chorus."},
+ "cinematic":{genre:"Cinematic",mood:"Dramatic",bpm:110,vocal:"Male",idea:"Create a cinematic song that builds from a spacious atmospheric opening into powerful percussion, sweeping strings, bold low-end, and an emotional climactic chorus."},
+ "ballad":{genre:"Ballad",mood:"Emotional",bpm:78,vocal:"Male",idea:"Create an intimate emotional ballad with piano-led verses, subtle strings, expressive lead vocals, gradual dynamic build, and a soaring heartfelt final chorus."}
+};
+$("sound-preset").addEventListener("change",function(){
+ const preset=soundPresets[this.value];if(!preset)return;
+ $("genre").value=preset.genre;$("mood").value=preset.mood;$("bpm").value=preset.bpm;$("vocal").value=preset.vocal;
+ const current=$("idea").value.trim();
+ $("idea").value=current?current+"\\n\\n"+preset.idea:preset.idea;
 });
 $("song-form").addEventListener("submit",async function(e){
  e.preventDefault();
