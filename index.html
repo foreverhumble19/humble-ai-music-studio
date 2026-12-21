@@ -116,11 +116,12 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 @media(max-width:700px){.wrap{padding:0 15px}header{gap:12px;padding:16px 0}.hero{padding:28px 24px;min-height:260px}.hero-art{width:110px;height:150px;flex-basis:110px}.disc{width:110px;height:110px}.disc:before{width:42px;height:42px;border-width:5px}.soundwave{transform:scale(.75)}.panel{padding:18px}.hero h2{font-size:32px}}
 @media(max-width:480px){.hero-art{display:none}nav{width:auto}nav a{padding:8px 10px}.brand{gap:8px}.logo{width:38px;height:38px}}
 
-.account-area{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:flex-end;flex-basis:100%;width:100%;padding:12px 0 0;border-top:1px solid #1b342a}
+.account-area{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;justify-content:flex-end;flex:0 0 auto;width:auto;margin-left:auto;padding:0;border:0}
 .account-area #google-signin{display:flex;align-items:center;justify-content:center;min-height:42px;padding:3px;background:#0d1d16;border:1px solid #294735;border-radius:13px;box-shadow:0 5px 18px rgba(0,0,0,.16)}
-.account-area #account-status{font-size:12px;max-width:260px;overflow-wrap:anywhere;color:#a8c4b3}
-.account-area #signout{padding:8px 13px}
-@media(max-width:700px){.account-area{width:100%;justify-content:flex-start;padding-top:10px}.account-area #account-status{max-width:min(100%,260px)}}
+.account-area #account-status{font-size:12px;max-width:210px;overflow-wrap:anywhere;color:#a8c4b3;text-align:right}
+.account-area #signout{padding:8px 13px;white-space:nowrap}
+@media(max-width:900px){header{flex-wrap:wrap}.account-area{margin-left:auto}}
+@media(max-width:700px){.account-area{width:100%;justify-content:flex-end;padding-top:8px;border-top:1px solid #1b342a}.account-area #account-status{max-width:min(100%,220px)}}
 </style>
 </head>
 <body>
