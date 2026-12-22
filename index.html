@@ -527,7 +527,7 @@ function renderCloudLibrary(){
   const renameButton=novaSession?.token?'<button class="btn" type="button" data-rename-song="'+escapeHTML(p.id)+'">Edit Title</button>':'';
   const isPublic=publicSongIds.has(String(p.id));
   const publishButton=novaSession?.token?'<button class="btn" type="button" data-'+(isPublic?'unpublish':'publish')+'-song="'+escapeHTML(p.id)+'">'+(isPublic?'Unpublish':'Publish')+'</button>':'';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+renameButton+action+deleteButton+'</div></li>';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+renameButton+action+deleteButton+'</div></li>';
  }).join("");
 
 }
