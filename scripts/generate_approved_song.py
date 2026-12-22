@@ -415,18 +415,48 @@ mp3_name = f"{safe_title}_{PROJECT_ID}.mp3"
 
 print("Uploading MP3 to private Google Drive folder...")
 
-uploaded_file = drive.files().create(
-    body={
-        "name": mp3_name,
-        "parents": [destination_id]
-    },
-    media_body=MediaFileUpload(
-        str(mp3_path),
-        mimetype="audio/mpeg",
-        resumable=True
+# Make uploads idempotent: reuse the existing song file when this workflow is
+# retried or dispatched more than once for the same project.
+escaped_name = mp3_name.replace("\\", "\\\\").replace("'", "\\'")
+existing_files = drive.files().list(
+    q=(
+        f"name = '{escaped_name}' "
+        f"and '{destination_id}' in parents "
+        "and mimeType != 'application/vnd.google-apps.folder' "
+        "and trashed = false"
     ),
-    fields="id,name,webViewLink"
-).execute()
+    pageSize=10,
+    orderBy="createdTime",
+    fields="files(id,name,webViewLink)"
+).execute().get("files", [])
+
+media = MediaFileUpload(
+    str(mp3_path),
+    mimetype="audio/mpeg",
+    resumable=True
+)
+
+if existing_files:
+    # Keep one canonical file and update its contents rather than creating
+    # another same-named MP3. If old duplicates already exist, leave them
+    # untouched for manual review instead of deleting user files.
+    canonical = existing_files[0]
+    uploaded_file = drive.files().update(
+        fileId=canonical["id"],
+        media_body=media,
+        fields="id,name,webViewLink"
+    ).execute()
+    print("Updated existing Google Drive MP3:", uploaded_file["name"])
+else:
+    uploaded_file = drive.files().create(
+        body={
+            "name": mp3_name,
+            "parents": [destination_id]
+        },
+        media_body=media,
+        fields="id,name,webViewLink"
+    ).execute()
+    print("Created Google Drive MP3:", uploaded_file["name"])
 
 print("Google Drive upload successful.")
 
