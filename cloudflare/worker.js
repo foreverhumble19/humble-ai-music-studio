@@ -125,7 +125,7 @@ async function updateDriveSongPackage(found,title,audioFilename,jobId){
  const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
  const newName=safeBase+"_"+jobId+".json";
  const base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(found.id);
- const content=await fetch(base+"?uploadType=media",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json; charset=utf-8"},body:JSON.stringify(pkg)});
+ const content=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(found.id)+"?uploadType=media",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json; charset=utf-8"},body:JSON.stringify(pkg)});
  if(!content.ok)throw new Error("Google Drive could not update the JSON song package. Check Editor access to Song Packages.");
  const renamed=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
  const meta=await renamed.json().catch(()=>({}));
