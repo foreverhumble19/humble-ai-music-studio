@@ -104,6 +104,38 @@ async function renameDriveMp3(env,id,newName){
  if(!verify.ok||confirmed.name!==newName||confirmed.trashed)throw new Error("Google Drive did not confirm the new MP3 filename. Please refresh Drive and try again.");
  return confirmed.name;
 }
+async function findDriveSongPackage(env,jobId,token){
+ const account=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON||"{}");
+ const email=String(account.client_email||"");
+ const q="name contains '"+String(jobId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"' and mimeType='application/json' and trashed=false";
+ const listUrl="https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q,pageSize:"100",fields:"files(id,name,parents,trashed)"});
+ const listed=await fetch(listUrl,{headers:{Authorization:"Bearer "+token}});
+ const data=await listed.json().catch(()=>({}));
+ if(!listed.ok)throw new Error("Could not search Song Packages in Google Drive. Share the Song Packages folder with "+email+" as an Editor, then retry.");
+ for(const file of (data.files||[])){
+  const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+  if(!r.ok)continue;
+  let pkg;try{pkg=await r.json();}catch{continue;}
+  if(String(pkg.project_id||"")===String(jobId))return {id:file.id,name:file.name,package:pkg,token,email};
+ }
+ throw new Error("Nova could not find this song's JSON package in Google Drive. Share the 'Humble AI Music Studio/Song Packages' folder with "+email+" as an Editor, then retry.");
+}
+async function updateDriveSongPackage(found,title,audioFilename,jobId){
+ const pkg={...found.package,title,audio_file:audioFilename};
+ const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
+ const newName=safeBase+"_"+jobId+".json";
+ const base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(found.id);
+ const content=await fetch(base+"?uploadType=media",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json; charset=utf-8"},body:JSON.stringify(pkg)});
+ if(!content.ok)throw new Error("Google Drive could not update the JSON song package. Check Editor access to Song Packages.");
+ const renamed=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
+ const meta=await renamed.json().catch(()=>({}));
+ if(!renamed.ok||meta.name!==newName)throw new Error("Google Drive updated the JSON contents but could not verify its new filename.");
+ const verify=await fetch(base+"?alt=media",{headers:{Authorization:"Bearer "+found.token}});
+ const confirmed=await verify.json().catch(()=>({}));
+ if(!verify.ok||confirmed.project_id!==jobId||confirmed.title!==title||confirmed.audio_file!==audioFilename)
+  throw new Error("Google Drive could not verify the updated JSON title and MP3 filename.");
+ return {id:found.id,name:newName};
+}
 async function deleteDriveMp3(env,id){
  if(!id)return;if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
  const token=await driveToken(env),base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id);
@@ -229,7 +261,7 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
-   const renameSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
+   const renameSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/rename$/i);
    if(renameSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
      await ensureNovaAuthTables(env);
@@ -241,13 +273,24 @@ async function handle(request,env) {
      const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
      const filename=safeBase+".mp3";
      try{
-       const renamed=await renameDriveMp3(env,owned.audio_key,filename);
+       const token=await driveToken(env);
+       // Locate and verify the JSON package before changing any file or database record.
+       const pkg=await findDriveSongPackage(env,owned.id,token);
+       const renamedMp3=await renameDriveMp3(env,owned.audio_key,filename);
+       let packageResult;
+       try{
+         packageResult=await updateDriveSongPackage(pkg,title,renamedMp3,owned.id);
+       }catch(error){
+         // Best-effort rollback keeps the MP3 filename unchanged if package synchronization fails.
+         try{await renameDriveMp3(env,owned.audio_key,owned.audio_filename);}catch{}
+         throw error;
+       }
        const now=new Date().toISOString();
-       const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=?").bind(title,renamed,now,owned.id,owned.audio_key).run();
-       if(!saved.meta?.changes)throw new Error("Google Drive filename changed, but Nova could not update the song record. Refresh your library before retrying.");
+       const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=?").bind(title,renamedMp3,now,owned.id,owned.audio_key).run();
+       if(!saved.meta?.changes)throw new Error("Drive files were renamed, but Nova could not update D1. Please retry after refreshing.");
        const confirmed=await env.DB.prepare("SELECT title,audio_filename FROM jobs WHERE id=?").bind(owned.id).first();
-       if(!confirmed||confirmed.title!==title||confirmed.audio_filename!==renamed)throw new Error("Nova could not verify the saved title and MP3 filename. Refresh your library.");
-       return response({ok:true,verified:true,title:confirmed.title,audio_filename:confirmed.audio_filename},200,headers);
+       if(!confirmed||confirmed.title!==title||confirmed.audio_filename!==renamedMp3)throw new Error("Drive files were renamed, but D1 could not verify the new title and filename.");
+       return response({ok:true,verified:true,title:confirmed.title,audio_filename:confirmed.audio_filename,package_filename:packageResult.name},200,headers);
      }catch(error){return response({error:error.message||"Could not rename this song."},502,headers);}
    }
    const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
