@@ -91,7 +91,8 @@ async function deleteDriveMp3(env,id){
  const del=await fetch(base,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
  if(!del.ok&&del.status!==404)throw new Error("Google Drive could not delete the MP3.");
 }
-\nasync function handle(request,env) {
+
+async function handle(request,env) {
   const headers=cors(request,env);
   if(!headers) return response({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
