@@ -334,7 +334,10 @@ async function handle(request,env) {
     const instrumental=String(body.vocal||"").toLowerCase()==="instrumental";
     if(!instrumental && !validText(lyrics,12000)) return response({error:"Lyrics are required before submitting for approval."},400,headers);
     if(instrumental && lyrics.length>12000) return response({error:"Lyrics field is too long."},400,headers);
-    // Signed-in users receive an individual daily quota; anonymous visitors remain IP-limited.
+    // Calculate the connection hash for every submission; signed-in users use their
+    // account quota, while anonymous visitors use the IP quota.
+    const ip=request.headers.get("CF-Connecting-IP")||"unknown";
+    const ipHash=await sha256(ip);
     let signedInUser=null;
     if(request.headers.get("Authorization")) {
       await ensureNovaAuthTables(env);
@@ -347,7 +350,6 @@ async function handle(request,env) {
         .bind(signedInUser.google_sub).first();
       if((usage?.n||0)>=20) return response({error:"Your daily song submission limit is 20 songs per account. Please try again when older submissions are outside the 24-hour window."},429,headers);
     } else {
-      const ip=request.headers.get("CF-Connecting-IP")||"unknown", ipHash=await sha256(ip);
       const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
       if((count?.n||0)>=5) return response({error:"Daily request limit reached for this internet connection (5 songs per 24 hours). Sign in to use your personal account limit."},429,headers);
     }
