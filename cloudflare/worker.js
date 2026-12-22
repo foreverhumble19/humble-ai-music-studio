@@ -87,6 +87,20 @@ async function driveToken(env){
  const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:u+"."+b64url(new Uint8Array(sig))})});
  const d=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw new Error("Google Drive authorization failed.");return d.access_token;
 }
+async function renameDriveMp3(env,id,newName){
+ if(!id)throw new Error("This song has no stored Google Drive MP3 to rename.");
+ if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
+ const token=await driveToken(env),base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id);
+ const check=await fetch(base+"?fields=id,name,parents,trashed",{headers:{Authorization:"Bearer "+token}});
+ const meta=await check.json().catch(()=>({}));
+ if(!check.ok)throw new Error(check.status===404?"The MP3 was not found in Google Drive.":"Could not verify the MP3 in Google Drive.");
+ if(meta.trashed)throw new Error("This MP3 is in the Google Drive trash and cannot be renamed.");
+ if(!Array.isArray(meta.parents)||!meta.parents.includes(env.GOOGLE_DRIVE_FOLDER_ID))throw new Error("The MP3 is not inside Nova's configured Songs folder. Nothing was renamed.");
+ const update=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
+ const result=await update.json().catch(()=>({}));
+ if(!update.ok||!result.id)throw new Error("Google Drive could not rename the MP3.");
+ return result.name||newName;
+}
 async function deleteDriveMp3(env,id){
  if(!id)return;if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
  const token=await driveToken(env),base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id);
@@ -212,6 +226,24 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
+   const renameSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
+   if(renameSongMatch && request.method==="POST") {
+     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
+     await ensureNovaAuthTables(env);
+     let body;try{body=await request.json();}catch{return response({error:"Invalid JSON"},400,headers);}
+     const title=String(body.title||"").trim();
+     if(!validText(title,80))return response({error:"Song title is required (maximum 80 characters)."},400,headers);
+     const owned=await env.DB.prepare("SELECT j.id,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated'").bind(user.google_sub,renameSongMatch[1]).first();
+     if(!owned)return response({error:"Completed song not found in your account."},404,headers);
+     const safeBase=title.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
+     const filename=safeBase+".mp3";
+     try{
+       const renamed=await renameDriveMp3(env,owned.audio_key,filename);
+       const now=new Date().toISOString();
+       await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=?").bind(title,renamed,now,owned.id).run();
+       return response({ok:true,title,audio_filename:renamed},200,headers);
+     }catch(error){return response({error:error.message||"Could not rename this song."},502,headers);}
+   }
    const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
    if(publishSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to publish your music."},401,headers);
