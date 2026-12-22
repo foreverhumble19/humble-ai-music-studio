@@ -103,25 +103,29 @@ async function handle(request,env) {
   const url=new URL(request.url), path=url.pathname;
   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
 
-  // Stream public-link MP3s through Nova so the site can use its own audio controls.
-  const libraryAudioMatch=path.match(/^\/api\/library\/audio\/([A-Za-z0-9_-]{10,})$/);
+  // Stream MP3s through the authenticated Google Drive API so playback
+  // does not depend on Drive's public-download confirmation page.
+  const libraryAudioMatch=path.match(/^\\/api\\/library\\/audio\\/([A-Za-z0-9_-]{10,})$/);
   if(libraryAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
     const fileId=libraryAudioMatch[1];
-    const upstreamHeaders=new Headers();
-    const range=request.headers.get("Range");
-    if(range) upstreamHeaders.set("Range",range);
     let upstream;
     try {
-      upstream=await fetch("https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId),{
-        method:request.method,headers:upstreamHeaders,redirect:"follow"
+      const token=await driveToken(env);
+      const upstreamHeaders=new Headers({Authorization:"Bearer "+token});
+      const range=request.headers.get("Range");
+      if(range) upstreamHeaders.set("Range",range);
+      upstream=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?alt=media",{
+        method:"GET",headers:upstreamHeaders
       });
     } catch {
-      return response({error:"Could not reach the stored audio file."},502,headers);
+      return response({error:"Could not authorize or reach the stored audio file."},502,headers);
     }
-    if(!upstream.ok && upstream.status!==206) return response({error:"The stored audio file is unavailable."},upstream.status===404?404:502,headers);
+    if(!upstream.ok && upstream.status!==206) {
+      return response({error:upstream.status===404?"The stored audio file was not found or is not shared with Nova's Drive service account.":"Google Drive could not stream the stored audio file."},upstream.status===404?404:502,headers);
+    }
     const audioHeaders=new Headers(headers);
-    audioHeaders.set("content-type","audio/mpeg");
-    audioHeaders.set("content-disposition","inline; filename=\"nova-audio.mp3\"");
+    audioHeaders.set("content-type",upstream.headers.get("content-type")||"audio/mpeg");
+    audioHeaders.set("content-disposition","inline; filename=\\"nova-audio.mp3\\"");
     audioHeaders.set("cache-control","private, max-age=300");
     audioHeaders.set("accept-ranges",upstream.headers.get("accept-ranges")||"bytes");
     for(const name of ["content-length","content-range"]) {
