@@ -121,7 +121,13 @@ async function handle(request,env) {
       return response({error:"Could not authorize or reach the stored audio file."},502,headers);
     }
     if(!upstream.ok && upstream.status!==206) {
-      return response({error:upstream.status===404?"The stored audio file was not found or is not shared with Nova's Drive service account.":"Google Drive could not stream the stored audio file."},upstream.status===404?404:502,headers);
+      const driveError=await upstream.clone().json().catch(()=>({}));
+      const driveReason=String(driveError?.error?.message||driveError?.error?.errors?.[0]?.reason||"No additional details").slice(0,240);
+      return response({
+        error:upstream.status===404?"The stored audio file was not found or is not shared with Nova's Drive service account.":"Google Drive could not stream the stored audio file.",
+        drive_status:upstream.status,
+        drive_reason:driveReason
+      },upstream.status===404?404:502,headers);
     }
     const audioHeaders=new Headers(headers);
     audioHeaders.set("content-type",upstream.headers.get("content-type")||"audio/mpeg");
