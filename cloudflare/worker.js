@@ -5,8 +5,12 @@ function response(data, status=200, headers={}) {
 }
 function cors(request, env) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = env.HUMBLE_SITE_ORIGIN || "https://foreverhumble19.github.io";
-  if (origin && origin !== allowed) return null;
+  const allowedOrigins = new Set([
+    "https://foreverhumble19.github.io",
+    "https://nova-music-studio.pages.dev",
+    ...(env.HUMBLE_SITE_ORIGIN || "").split(",").map(value => value.trim()).filter(Boolean)
+  ]);
+  if (origin && !allowedOrigins.has(origin)) return null;
   return {
     "access-control-allow-origin": origin || allowed,
     "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
