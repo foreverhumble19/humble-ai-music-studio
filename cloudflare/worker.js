@@ -105,7 +105,7 @@ async function handle(request,env) {
 
   // Stream MP3s through the authenticated Google Drive API so playback
   // does not depend on Drive's public-download confirmation page.
-  const libraryAudioMatch=path.match(/^\\/api\\/library\\/audio\\/([A-Za-z0-9_-]{10,})$/);
+  const libraryAudioMatch=path.match(/^\/api\/library\/audio\/([A-Za-z0-9_-]{10,})$/);
   if(libraryAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
     const fileId=libraryAudioMatch[1];
     let upstream;
@@ -125,7 +125,7 @@ async function handle(request,env) {
     }
     const audioHeaders=new Headers(headers);
     audioHeaders.set("content-type",upstream.headers.get("content-type")||"audio/mpeg");
-    audioHeaders.set("content-disposition","inline; filename=\\"nova-audio.mp3\\"");
+    audioHeaders.set("content-disposition","inline; filename=\"nova-audio.mp3\"");
     audioHeaders.set("cache-control","private, max-age=300");
     audioHeaders.set("accept-ranges",upstream.headers.get("accept-ranges")||"bytes");
     for(const name of ["content-length","content-range"]) {
