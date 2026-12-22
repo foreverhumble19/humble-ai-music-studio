@@ -9,7 +9,7 @@ function cors(request, env) {
   if (origin && origin !== allowed) return null;
   return {
     "access-control-allow-origin": origin || allowed,
-    "access-control-allow-methods": "GET,POST,PUT,OPTIONS",
+    "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
     "access-control-allow-headers": "Content-Type,Authorization,X-Worker-Token",
     "access-control-max-age": "86400",
     "access-control-expose-headers": "Content-Length,Content-Range,Accept-Ranges",
@@ -68,7 +68,30 @@ function internal(request,env) {
 function driveDownloadUrl(fileId) {
   return "https://drive.google.com/uc?export=download&id="+encodeURIComponent(fileId);
 }
-async function handle(request,env) {
+function b64url(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
+function pemBytes(pem){const s=String(pem||"").replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,"");return Uint8Array.from(atob(s),c=>c.charCodeAt(0));}
+async function driveToken(env){
+ if(!env.GOOGLE_SERVICE_ACCOUNT_JSON)throw new Error("Google Drive credentials are not configured.");
+ const a=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON);if(!a.client_email||!a.private_key)throw new Error("Google service account key is invalid.");
+ const now=Math.floor(Date.now()/1000),e=new TextEncoder();
+ const h=b64url(e.encode(JSON.stringify({alg:"RS256",typ:"JWT"})));
+ const c=b64url(e.encode(JSON.stringify({iss:a.client_email,scope:"https://www.googleapis.com/auth/drive",aud:"https://oauth2.googleapis.com/token",iat:now,exp:now+3600})));
+ const u=h+"."+c,k=await crypto.subtle.importKey("pkcs8",pemBytes(a.private_key),{name:"RSASSA-PKCS1-v1_5",hash:"SHA-256"},false,["sign"]);
+ const sig=await crypto.subtle.sign("RSASSA-PKCS1-v1_5",k,e.encode(u));
+ const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"urn:ietf:params:oauth:grant-type:jwt-bearer",assertion:u+"."+b64url(new Uint8Array(sig))})});
+ const d=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw new Error("Google Drive authorization failed.");return d.access_token;
+}
+async function deleteDriveMp3(env,id){
+ if(!id)return;if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
+ const token=await driveToken(env),base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id);
+ const r=await fetch(base+"?fields=id,parents,trashed",{headers:{Authorization:"Bearer "+token}});
+ if(r.status===404)return;const meta=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error("Could not verify the MP3 in Google Drive.");if(meta.trashed)return;
+ if(!Array.isArray(meta.parents)||!meta.parents.includes(env.GOOGLE_DRIVE_FOLDER_ID))throw new Error("The MP3 is not inside Nova's configured Songs folder. Nothing was deleted.");
+ const del=await fetch(base,{method:"DELETE",headers:{Authorization:"Bearer "+token}});
+ if(!del.ok&&del.status!==404)throw new Error("Google Drive could not delete the MP3.");
+}
+\nasync function handle(request,env) {
   const headers=cors(request,env);
   if(!headers) return response({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
@@ -137,6 +160,17 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
+  const deleteSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)$/i);
+  if(deleteSongMatch&&request.method==="DELETE"){
+    const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
+    await ensureNovaAuthTables(env);const jobId=deleteSongMatch[1];
+    const owned=await env.DB.prepare("SELECT j.audio_key FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=?").bind(user.google_sub,jobId).first();
+    if(!owned)return response({error:"Song not found in your library."},404,headers);
+    try{if(owned.audio_key)await deleteDriveMp3(env,owned.audio_key);}catch(error){return response({error:error.message||"Google Drive deletion failed; library entry was kept."},502,headers);}
+    await env.DB.prepare("DELETE FROM nova_job_owners WHERE google_sub=? AND job_id=?").bind(user.google_sub,jobId).run();
+    return response({ok:true,deleted:true},200,headers);
+  }
+
   if(path==="/api/me/jobs" && request.method==="GET") {
     const user=await sessionUser(request,env);
     if(!user) return response({error:"Please sign in again."},401,headers);
