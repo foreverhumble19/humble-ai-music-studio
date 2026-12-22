@@ -12,7 +12,7 @@ function cors(request, env) {
   ]);
   if (origin && !allowedOrigins.has(origin)) return null;
   return {
-    "access-control-allow-origin": origin || allowed,
+    "access-control-allow-origin": origin || "https://foreverhumble19.github.io",
     "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
     "access-control-allow-headers": "Content-Type,Authorization,X-Worker-Token",
     "access-control-max-age": "86400",
