@@ -334,9 +334,23 @@ async function handle(request,env) {
     const instrumental=String(body.vocal||"").toLowerCase()==="instrumental";
     if(!instrumental && !validText(lyrics,12000)) return response({error:"Lyrics are required before submitting for approval."},400,headers);
     if(instrumental && lyrics.length>12000) return response({error:"Lyrics field is too long."},400,headers);
-    const ip=request.headers.get("CF-Connecting-IP")||"unknown", ipHash=await sha256(ip);
-    const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
-    if((count?.n||0)>=5) return response({error:"Daily request limit reached. Please try again tomorrow."},429,headers);
+    // Signed-in users receive an individual daily quota; anonymous visitors remain IP-limited.
+    let signedInUser=null;
+    if(request.headers.get("Authorization")) {
+      await ensureNovaAuthTables(env);
+      signedInUser=await sessionUser(request,env);
+    }
+    if(signedInUser) {
+      const usage=await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs j
+        JOIN nova_job_owners o ON o.job_id=j.id
+        WHERE o.google_sub=? AND j.created_at >= datetime('now','-1 day')`)
+        .bind(signedInUser.google_sub).first();
+      if((usage?.n||0)>=20) return response({error:"Your daily song submission limit is 20 songs per account. Please try again when older submissions are outside the 24-hour window."},429,headers);
+    } else {
+      const ip=request.headers.get("CF-Connecting-IP")||"unknown", ipHash=await sha256(ip);
+      const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
+      if((count?.n||0)>=5) return response({error:"Daily request limit reached for this internet connection (5 songs per 24 hours). Sign in to use your personal account limit."},429,headers);
+    }
     const id=crypto.randomUUID(), token=randomToken(), tokenHash=await sha256(token);
     const now=new Date().toISOString();
     await env.DB.prepare(`INSERT INTO jobs
@@ -346,8 +360,6 @@ async function handle(request,env) {
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
         normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
         lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
-    if(request.headers.get("Authorization")) await ensureNovaAuthTables(env);
-    const signedInUser=await sessionUser(request,env);
     if(signedInUser) {
       await env.DB.prepare("INSERT INTO nova_job_owners (job_id,google_sub,created_at) VALUES (?,?,?)")
         .bind(id,signedInUser.google_sub,now).run();
