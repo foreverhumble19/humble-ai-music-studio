@@ -470,11 +470,11 @@ function showResult(p){
  box.innerHTML=`<h3>Project prepared: ${escapeHTML(p.title)}</h3><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))}</p><div class="approval">${p.queueJobId?"Your song request has been received. Open Lyrics Review to approve the lyrics and continue.":"Your lyrics have been saved. Review and approve them before production."}</div><dl class="kv" style="margin-top:12px">${fields.map((f,i)=>`<div><dt>${escapeHTML(f[0])}</dt><dd>${escapeHTML(f[1]||"(empty)")}</dd><button class="btn" data-result-copy="${i}">Copy</button></div>`).join("")}</dl><div class="row" style="margin-top:12px"><button class="btn" id="copy-all">Copy Complete Song Package</button><button class="btn" id="open-review">Open Lyrics Review</button></div>`;
  box.querySelectorAll("[data-result-copy]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.resultCopy);copyText(String(fields[i][1]||""));}));
  $("copy-all").addEventListener("click",()=>copyText(projectText(p)));
- $("open-review").addEventListener("click",()=>{state.activeReviewId=p.id;renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"center"});});
+ $("open-review").addEventListener("click",()=>{state.activeReviewId=p.id;location.hash="#approval";showPage();renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"start"});});
 }
 $("songs").addEventListener("click",function(e){
  const reviewButton=e.target.closest("[data-review]"),copyButton=e.target.closest("[data-copy]"),deleteButton=e.target.closest("[data-delete]");
- if(reviewButton){state.activeReviewId=reviewButton.dataset.review;renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"center"});}
+ if(reviewButton){state.activeReviewId=reviewButton.dataset.review;location.hash="#approval";showPage();renderReview();renderComposition();$("lyrics-review").scrollIntoView({behavior:"smooth",block:"start"});}
  if(copyButton){const p=state.projects.find(x=>x.id===copyButton.dataset.copy);if(p)copyText(projectText(p));}
  if(deleteButton){const id=deleteButton.dataset.delete;if(!confirm("Delete this project from the browser library?"))return;state.projects=state.projects.filter(p=>p.id!==id);if(state.activeReviewId===id)state.activeReviewId=null;addActivity("Project deleted from browser library");save();render();}
 });
