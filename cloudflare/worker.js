@@ -49,7 +49,9 @@ async function ensureNovaAuthTables(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_sessions (token_hash TEXT PRIMARY KEY,google_sub TEXT NOT NULL,expires_at TEXT NOT NULL,created_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_sessions_expiry ON nova_sessions(expires_at)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_job_owners (job_id TEXT PRIMARY KEY,google_sub TEXT NOT NULL,created_at TEXT NOT NULL)"),
-    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_job_owners_user ON nova_job_owners(google_sub)")
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_job_owners_user ON nova_job_owners(google_sub)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_published_songs (job_id TEXT PRIMARY KEY,google_sub TEXT NOT NULL,published_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_published_date ON nova_published_songs(published_at)")
   ]);
 }
 
@@ -101,11 +103,46 @@ async function handle(request,env) {
   if(!headers) return response({error:"Origin not allowed"},403);
   if(request.method==="OPTIONS") return new Response(null,{status:204,headers});
   const url=new URL(request.url), path=url.pathname;
-  if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
+   if(path==="/api/health" && request.method==="GET") return response({ok:true,service:"Humble Music Queue API"},200,headers);
+
+   // Public Discover exposes only songs their signed-in creators explicitly publish.
+   if(path==="/api/discover" && request.method==="GET") {
+     await ensureNovaAuthTables(env);
+     const rows=await env.DB.prepare(`SELECT j.id AS job_id,j.title,j.genre,j.vocal,j.mood,j.duration,j.bpm,j.audio_filename,p.published_at,u.name AS creator_name
+       FROM nova_published_songs p JOIN jobs j ON j.id=p.job_id
+       LEFT JOIN nova_users u ON u.google_sub=p.google_sub
+       WHERE j.status='generated' AND j.audio_key IS NOT NULL
+       ORDER BY p.published_at DESC LIMIT 200`).all();
+     return response({songs:(rows.results||[]).map(j=>({job_id:j.job_id,title:j.title,genre:j.genre||"",vocal:j.vocal||"",mood:j.mood||"",
+       duration:j.duration||"",bpm:j.bpm||null,audio_file:j.audio_filename||"song.mp3",
+       audio_url:"/api/discover/audio/"+encodeURIComponent(j.job_id),
+       creator_name:j.creator_name||"Nova creator",published_at:j.published_at||""}))},200,headers);
+   }
 
   // Stream MP3s through the authenticated Google Drive API so playback
   // does not depend on Drive's public-download confirmation page.
-  const libraryAudioMatch=path.match(/^\/api\/library\/audio\/([A-Za-z0-9_-]{10,})$/);
+   const publicAudioMatch=path.match(/^\\/api\\/discover\\/audio\\/([0-9a-f-]{36})$/i);
+   if(publicAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
+     await ensureNovaAuthTables(env);
+     const published=await env.DB.prepare("SELECT j.audio_key FROM jobs j JOIN nova_published_songs p ON p.job_id=j.id WHERE j.id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(publicAudioMatch[1]).first();
+     if(!published?.audio_key) return response({error:"This song is not publicly available."},404,headers);
+     let upstream;
+     try {
+       const token=await driveToken(env),upstreamHeaders=new Headers({Authorization:"Bearer "+token});
+       const range=request.headers.get("Range");if(range)upstreamHeaders.set("Range",range);
+       upstream=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(published.audio_key)+"?alt=media",{method:"GET",headers:upstreamHeaders});
+     } catch { return response({error:"Could not authorize or reach the public song."},502,headers); }
+     if(!upstream.ok && upstream.status!==206) return response({error:"Google Drive could not stream this public song.",drive_status:upstream.status},502,headers);
+     const audioHeaders=new Headers(headers);
+     audioHeaders.set("content-type",upstream.headers.get("content-type")||"audio/mpeg");
+     audioHeaders.set("content-disposition","inline; filename=\"nova-public-song.mp3\"");
+     audioHeaders.set("cache-control","public, max-age=300");
+     audioHeaders.set("accept-ranges",upstream.headers.get("accept-ranges")||"bytes");
+     for(const name of ["content-length","content-range"]){const value=upstream.headers.get(name);if(value)audioHeaders.set(name,value);}
+     return new Response(request.method==="HEAD"?null:upstream.body,{status:upstream.status===206?206:200,headers:audioHeaders});
+   }
+
+     const libraryAudioMatch=path.match(/^\/api\/library\/audio\/([A-Za-z0-9_-]{10,})$/);
   if(libraryAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
     const fileId=libraryAudioMatch[1];
     let upstream;
@@ -175,7 +212,27 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
-  const deleteSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)$/i);
+   const publishSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/publish$/i);
+   if(publishSongMatch && request.method==="POST") {
+     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to publish your music."},401,headers);
+     await ensureNovaAuthTables(env);
+     const jobId=publishSongMatch[1];
+     const owned=await env.DB.prepare("SELECT j.id FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(user.google_sub,jobId).first();
+     if(!owned)return response({error:"Only a completed song in your account can be published."},404,headers);
+     const now=new Date().toISOString();
+     await env.DB.prepare("INSERT INTO nova_published_songs (job_id,google_sub,published_at) VALUES (?,?,?) ON CONFLICT(job_id) DO UPDATE SET google_sub=excluded.google_sub,published_at=excluded.published_at").bind(jobId,user.google_sub,now).run();
+     return response({ok:true,is_public:true,published_at:now},200,headers);
+   }
+   const unpublishSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/unpublish$/i);
+   if(unpublishSongMatch && request.method==="POST") {
+     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to manage your music."},401,headers);
+     await ensureNovaAuthTables(env);
+     const result=await env.DB.prepare("DELETE FROM nova_published_songs WHERE job_id=? AND google_sub=?").bind(unpublishSongMatch[1],user.google_sub).run();
+     if(!result.meta?.changes)return response({error:"Published song not found in your account."},404,headers);
+     return response({ok:true,is_public:false},200,headers);
+   }
+
+     const deleteSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)$/i);
   if(deleteSongMatch&&request.method==="DELETE"){
     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
     await ensureNovaAuthTables(env);const jobId=deleteSongMatch[1];
