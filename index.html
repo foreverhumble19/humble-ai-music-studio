@@ -37,7 +37,7 @@ textarea{min-height:95px;resize:vertical}form{display:grid;gap:13px}.two{display
 .result h3{color:var(--green);margin-bottom:8px}.kv{display:grid;gap:8px}.kv div{display:grid;grid-template-columns:100px 1fr auto;gap:8px;align-items:center;font-size:13px}.kv dt{color:var(--muted)}.kv dd{margin:0;overflow-wrap:anywhere}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.step{text-align:center;font-size:12px;color:var(--muted)}.step b{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 7px;border:2px solid var(--line);border-radius:50%;color:var(--green)}
 .activity-list,.songs{list-style:none;padding:0;margin:0}.activity-list li,.song{padding:11px 0;border-top:1px solid #174b37;display:flex;justify-content:space-between;gap:10px;align-items:center}
-.song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}\n.song-main{min-width:0;flex:1}.library-audio{display:block;width:min(100%,360px);height:38px;margin-top:10px}.library-panel .song{gap:14px;align-items:center}.library-panel .song-actions{align-self:center}
+.song-title{font-weight:700;overflow-wrap:anywhere}.song-info{font-size:12px;color:var(--muted)}.song-actions{display:flex;gap:6px;flex-wrap:wrap}.empty{color:var(--muted);font-size:13px;padding:12px 0}\n.song-main{min-width:0;flex:1}.discover-card{display:block;padding:14px 0;border-top:1px solid #174b37}.discover-card .song-info{margin-top:4px}.discover-card audio{display:block;width:min(100%,560px);height:42px;margin-top:10px}.library-audio{display:block;width:min(100%,360px);height:38px;margin-top:10px}.library-panel .song{gap:14px;align-items:center}.library-panel .song-actions{align-self:center}
 .song-details{margin:9px 0 4px;color:#a8bdb1;font-size:12px}
 .song-details summary{cursor:pointer;color:#7be5ad;font-weight:700}
 .song-details pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;margin:9px 0 0;padding:12px;border:1px solid #294735;border-radius:10px;background:#091710;color:#e4f3e9;font:12px/1.6 "Segoe UI",system-ui,sans-serif}
@@ -130,7 +130,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="wrap">
 <header>
   <div class="brand"><div class="logo">♫</div><div><h1>Nova <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
-  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
+  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#discover" data-page="discover">Discover</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
   <div class="account-area"><div id="google-signin"></div><span id="account-status" class="muted">Sign in to save your music</span><button class="btn" id="signout" type="button" hidden>Sign out</button></div>
 </header>
 <section class="panel worker-strip page" data-pages="home" id="gpu-worker">
@@ -148,6 +148,13 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <section class="page hero" data-pages="home" id="welcome">
   <div class="hero-copy"><div class="eyebrow">YOUR AI MUSIC WORKSPACE</div><h2>Make music that sounds like you.</h2><p>Turn an idea, a mood, or your lyrics into an original song. Start creating in a few simple steps.</p><a class="primary hero-cta" href="#studio">Create your first song <span aria-hidden="true">→</span></a></div>
   <div class="hero-art" aria-hidden="true"><div class="disc"><span>♫</span></div><div class="soundwave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+</section>
+<section class="panel page" data-pages="discover" id="discover-page" hidden>
+ <div class="row" style="justify-content:space-between;align-items:center"><div><div class="section-kicker">PUBLIC MUSIC</div><h2>Nova Discover</h2></div><button class="btn" id="refresh-discover" type="button">↻ Refresh</button></div>
+ <p class="muted" style="font-size:13px">Listen to songs that Nova creators have chosen to publish. Private songs never appear here.</p>
+ <input id="discover-search" type="search" placeholder="Search public songs or creators…" aria-label="Search public songs">
+ <p class="muted" id="discover-status" style="font-size:12px">Loading public music…</p>
+ <ul class="songs" id="discover-songs"><li class="empty">Loading public music…</li></ul>
 </section>
 <section id="team" class="team">
   <article class="panel employee" id="employee-alex"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
@@ -473,6 +480,8 @@ $("songs").addEventListener("click",function(e){
 });
 const CLOUD_REPO="foreverhumble19/humble-ai-music-studio";
 let cloudSongs=[];
+ let publicSongIds=new Set();
+ let discoverSongs=[];
 let workerSnapshot={state:"unknown",detail:""};
 const LIBRARY_PREFS_KEY="nova-library-preferences-v1";
 let libraryPrefs={favorites:[],playlists:{},playlistNames:[]};
@@ -515,7 +524,9 @@ function renderCloudLibrary(){
   const playlistControl='<select aria-label="Add '+escapeHTML(p.title)+' to playlist" data-song-playlist="'+escapeHTML(p.id)+'" style="max-width:150px;padding:7px;font-size:11px"><option value="">No playlist</option>'+libraryPrefs.playlistNames.map(x=>'<option value="'+escapeHTML(x)+'" '+(x===currentPlaylist?'selected':'')+'>'+escapeHTML(x)+'</option>').join("")+'</select>';
   const favoriteButton='<button class="btn favorite-btn" type="button" data-favorite="'+escapeHTML(p.id)+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from':'Add to')+' favorites">'+(favorite?'♥':'♡')+'</button>';
   const deleteButton='<button class="btn" type="button" data-delete-song="'+escapeHTML(p.id)+'" style="border-color:#8b4141;color:#ff9b9b">Delete</button>';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+action+deleteButton+'</div></li>';
+  const isPublic=publicSongIds.has(String(p.id));
+  const publishButton=novaSession?.token?'<button class="btn" type="button" data-'+(isPublic?'unpublish':'publish')+'-song="'+escapeHTML(p.id)+'">'+(isPublic?'Unpublish':'Publish')+'</button>':'';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+action+deleteButton+'</div></li>';
  }).join("");
 
 }
@@ -593,12 +604,53 @@ async function refreshCloudLibrary(){
   if(!cloudSongs.length)list.innerHTML='<li class="empty">Library sync unavailable. Try Refresh again.</li>';
  }
 }
+
+async function refreshDiscover(){
+ const status=$("discover-status"),list=$("discover-songs");if(!status||!list)return;
+ status.textContent="Loading public music…";
+ try{
+  const r=await fetch(QUEUE_API+"/api/discover",{cache:"no-store"}),d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||"Could not load public music.");
+  discoverSongs=Array.isArray(d.songs)?d.songs:[];
+  publicSongIds=new Set(discoverSongs.map(s=>String(s.job_id)));
+  cloudSongs.forEach(s=>{s.is_public=publicSongIds.has(String(s.id||s.job_id));});
+  renderCloudLibrary();renderDiscoverSongs();
+  status.textContent=discoverSongs.length+" published song(s) available.";
+ }catch(error){status.textContent="Could not load public music. Please try Refresh.";if(!discoverSongs.length)list.innerHTML='<li class="empty">Public music is temporarily unavailable.</li>';}
+}
+function renderDiscoverSongs(){
+ const list=$("discover-songs");if(!list)return;
+ const q=$("discover-search").value.toLowerCase().trim();
+ const items=discoverSongs.filter(s=>[s.title,s.genre,s.creator_name,s.vocal].join(" ").toLowerCase().includes(q));
+ if(!items.length){list.innerHTML='<li class="empty">'+(discoverSongs.length?'No public songs match your search yet.':'No songs have been published yet. Be the first to share one!')+'</li>';return;}
+ list.innerHTML=items.map(s=>{
+  const audioUrl=QUEUE_API+s.audio_url,meta=[s.genre,s.vocal,s.duration,s.bpm?(s.bpm+" BPM"):""].filter(Boolean).join(" • ");
+  const date=s.published_at?new Date(s.published_at).toLocaleDateString():"";
+  return '<li class="discover-card"><div class="song-title">'+escapeHTML(s.title)+'</div><div class="song-info">By '+escapeHTML(s.creator_name||"Nova creator")+' • '+escapeHTML(meta)+(date?' • Published '+escapeHTML(date):'')+'</div><audio controls preload="none" src="'+escapeHTML(audioUrl)+'" aria-label="Play '+escapeHTML(s.title)+'"></audio></li>';
+ }).join("");
+}
+$("discover-search").addEventListener("input",renderDiscoverSongs);
+$("refresh-discover").addEventListener("click",refreshDiscover);
+
 $("refresh-library").addEventListener("click",refreshCloudLibrary);
 $("search").addEventListener("input",renderProjects);
 ["cloud-search","genre-filter","vocal-filter","playlist-filter","sort-library"].forEach(id=>$(id).addEventListener(id==="cloud-search"?"input":"change",renderCloudLibrary));
 $("cloud-songs").addEventListener("click",async e=>{
  const f=e.target.closest("[data-favorite]");if(f){const id=String(f.dataset.favorite);libraryPrefs.favorites=libraryPrefs.favorites.includes(id)?libraryPrefs.favorites.filter(x=>x!==id):[...libraryPrefs.favorites,id];saveLibraryPrefs();renderCloudLibrary();return;}
- const b=e.target.closest("[data-delete-song]");if(!b)return;const id=String(b.dataset.deleteSong),song=cloudSongs.find(x=>String(x.id)===id);
+ const publish=e.target.closest("[data-publish-song],[data-unpublish-song]");
+  if(publish){
+   const id=String(publish.dataset.publishSong||publish.dataset.unpublishSong),unpublishing=!!publish.dataset.unpublishSong;
+   if(!novaSession?.token){$("cloud-library-status").textContent="Sign in to publish your music.";return;}
+   publish.disabled=true;publish.textContent=unpublishing?"Unpublishing…":"Publishing…";
+   try{
+    const r=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id)+(unpublishing?"/unpublish":"/publish"),{method:"POST",headers:sessionHeaders(),cache:"no-store"});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not update publishing status.");
+    await refreshDiscover();await refreshCloudLibrary();
+    $("cloud-library-status").textContent=unpublishing?"Your song is now private.":"Your song is now published in Nova Discover.";
+   }catch(error){$("cloud-library-status").textContent=error.message||"Could not update publishing status.";publish.disabled=false;publish.textContent=unpublishing?"Unpublish":"Publish";}
+   return;
+  }
+  const b=e.target.closest("[data-delete-song]");if(!b)return;const id=String(b.dataset.deleteSong),song=cloudSongs.find(x=>String(x.id)===id);
  if(!song||!novaSession?.token){$("cloud-library-status").textContent="Sign in to delete songs from your account.";return;}
  if(!confirm('Delete "'+(song.title||"this song")+'" from My Music and permanently delete its MP3 from Google Drive? This cannot be undone.'))return;
  b.disabled=true;b.textContent="Deleting…";
@@ -635,10 +687,10 @@ $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
 restoreNovaSession().finally(()=>refreshCloudLibrary());
-function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
+function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","discover","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";if(current==="discover")refreshDiscover();document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
-applyStudioSettings();updateLyricsFields();render();showPage();
+applyStudioSettings();updateLyricsFields();render();showPage();refreshDiscover();
 })();
 </script>
 </body>
