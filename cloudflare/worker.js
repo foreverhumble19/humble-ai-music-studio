@@ -235,7 +235,7 @@ async function handle(request,env) {
      if(!validText(title,80))return response({error:"Song title is required (maximum 80 characters)."},400,headers);
      const owned=await env.DB.prepare("SELECT j.id,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated'").bind(user.google_sub,renameSongMatch[1]).first();
      if(!owned)return response({error:"Completed song not found in your account."},404,headers);
-     const safeBase=title.normalize("NFKD").replace(/[\\u0300-\\u036f]/g,"").replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
+     const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
      const filename=safeBase+".mp3";
      try{
        const renamed=await renameDriveMp3(env,owned.audio_key,filename);
