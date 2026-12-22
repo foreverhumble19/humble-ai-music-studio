@@ -121,7 +121,7 @@ async function handle(request,env) {
 
   // Stream MP3s through the authenticated Google Drive API so playback
   // does not depend on Drive's public-download confirmation page.
-   const publicAudioMatch=path.match(/^\\/api\\/discover\\/audio\\/([0-9a-f-]{36})$/i);
+   const publicAudioMatch=path.match(/^\/api\/discover\/audio\/([0-9a-f-]{36})$/i);
    if(publicAudioMatch && (request.method==="GET" || request.method==="HEAD")) {
      await ensureNovaAuthTables(env);
      const published=await env.DB.prepare("SELECT j.audio_key FROM jobs j JOIN nova_published_songs p ON p.job_id=j.id WHERE j.id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(publicAudioMatch[1]).first();
@@ -212,7 +212,7 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
-   const publishSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/publish$/i);
+   const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
    if(publishSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to publish your music."},401,headers);
      await ensureNovaAuthTables(env);
@@ -223,7 +223,7 @@ async function handle(request,env) {
      await env.DB.prepare("INSERT INTO nova_published_songs (job_id,google_sub,published_at) VALUES (?,?,?) ON CONFLICT(job_id) DO UPDATE SET google_sub=excluded.google_sub,published_at=excluded.published_at").bind(jobId,user.google_sub,now).run();
      return response({ok:true,is_public:true,published_at:now},200,headers);
    }
-   const unpublishSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/unpublish$/i);
+   const unpublishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/unpublish$/i);
    if(unpublishSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to manage your music."},401,headers);
      await ensureNovaAuthTables(env);
@@ -251,7 +251,7 @@ async function handle(request,env) {
       FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id
       WHERE o.google_sub=? AND j.status='generated' ORDER BY COALESCE(j.generated_at,j.updated_at) DESC LIMIT 200`)
       .bind(user.google_sub).all();
-    return response({songs:(rows.results||[]).map(j=>({job_id:j.job_id,title:j.title,genre:j.genre,vocal:j.vocal,
+    return response({songs:(rows.results||[]).map(j=>({id:j.job_id,job_id:j.job_id,title:j.title,genre:j.genre,vocal:j.vocal,
       mood:j.mood||"",duration:j.duration||"",bpm:j.bpm||null,lyrics:j.lyrics||"",lyrics_language:j.lyrics_language||"",
       status:j.status,audio_file:j.audio_filename||"song.mp3",audio_url:j.audio_key?driveDownloadUrl(j.audio_key):null,
       generated_at:j.generated_at||j.updated_at||""}))},200,headers);
