@@ -513,7 +513,8 @@ function renderCloudLibrary(){
   const currentPlaylist=libraryPrefs.playlists[String(p.id)]||"";
   const playlistControl='<select aria-label="Add '+escapeHTML(p.title)+' to playlist" data-song-playlist="'+escapeHTML(p.id)+'" style="max-width:150px;padding:7px;font-size:11px"><option value="">No playlist</option>'+libraryPrefs.playlistNames.map(x=>'<option value="'+escapeHTML(x)+'" '+(x===currentPlaylist?'selected':'')+'>'+escapeHTML(x)+'</option>').join("")+'</select>';
   const favoriteButton='<button class="btn favorite-btn" type="button" data-favorite="'+escapeHTML(p.id)+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from':'Add to')+' favorites">'+(favorite?'♥':'♡')+'</button>';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+action+'</div></li>';
+  const deleteButton='<button class="btn" type="button" data-delete-song="'+escapeHTML(p.id)+'" style="border-color:#8b4141;color:#ff9b9b">Delete</button>';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+action+deleteButton+'</div></li>';
  }).join("");
 
 }
@@ -594,7 +595,16 @@ async function refreshCloudLibrary(){
 $("refresh-library").addEventListener("click",refreshCloudLibrary);
 $("search").addEventListener("input",renderProjects);
 ["cloud-search","genre-filter","vocal-filter","playlist-filter","sort-library"].forEach(id=>$(id).addEventListener(id==="cloud-search"?"input":"change",renderCloudLibrary));
-$("cloud-songs").addEventListener("click",e=>{const b=e.target.closest("[data-favorite]");if(!b)return;const id=String(b.dataset.favorite);libraryPrefs.favorites=libraryPrefs.favorites.includes(id)?libraryPrefs.favorites.filter(x=>x!==id):[...libraryPrefs.favorites,id];saveLibraryPrefs();renderCloudLibrary();});
+$("cloud-songs").addEventListener("click",async e=>{
+ const f=e.target.closest("[data-favorite]");if(f){const id=String(f.dataset.favorite);libraryPrefs.favorites=libraryPrefs.favorites.includes(id)?libraryPrefs.favorites.filter(x=>x!==id):[...libraryPrefs.favorites,id];saveLibraryPrefs();renderCloudLibrary();return;}
+ const b=e.target.closest("[data-delete-song]");if(!b)return;const id=String(b.dataset.deleteSong),song=cloudSongs.find(x=>String(x.id)===id);
+ if(!song||!novaSession?.token){$("cloud-library-status").textContent="Sign in to delete songs from your account.";return;}
+ if(!confirm('Delete "'+(song.title||"this song")+'" from My Music and permanently delete its MP3 from Google Drive? This cannot be undone.'))return;
+ b.disabled=true;b.textContent="Deleting…";
+ try{const r=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id),{method:"DELETE",headers:sessionHeaders(),cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not delete this song.");
+ cloudSongs=cloudSongs.filter(x=>String(x.id)!==id);libraryPrefs.favorites=libraryPrefs.favorites.filter(x=>x!==id);delete libraryPrefs.playlists[id];saveLibraryPrefs();populateLibraryFilters();renderCloudLibrary();$("cloud-library-status").textContent="Song deleted from My Music and Google Drive.";
+ }catch(error){$("cloud-library-status").textContent=error.message||"Deletion failed. Your song is still in the library.";b.disabled=false;b.textContent="Delete";}
+});
 $("cloud-songs").addEventListener("change",e=>{const select=e.target.closest("[data-song-playlist]");if(!select)return;const id=String(select.dataset.songPlaylist);if(select.value)libraryPrefs.playlists[id]=select.value;else delete libraryPrefs.playlists[id];saveLibraryPrefs();renderCloudLibrary();});
 $("create-playlist").addEventListener("click",()=>{const name=prompt("Name your playlist:");if(!name||!name.trim())return;const clean=name.trim().slice(0,40);if(!libraryPrefs.playlistNames.includes(clean))libraryPrefs.playlistNames.push(clean);saveLibraryPrefs();populateLibraryFilters();$("playlist-filter").value=clean;renderCloudLibrary();});
 
