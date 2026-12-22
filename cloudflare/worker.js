@@ -51,6 +51,8 @@ async function ensureNovaAuthTables(env) {
     env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_job_owners (job_id TEXT PRIMARY KEY,google_sub TEXT NOT NULL,created_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_job_owners_user ON nova_job_owners(google_sub)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_published_songs (job_id TEXT PRIMARY KEY,google_sub TEXT NOT NULL,published_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_rename_queue (id TEXT PRIMARY KEY,job_id TEXT NOT NULL UNIQUE,google_sub TEXT NOT NULL,title TEXT NOT NULL,audio_key TEXT NOT NULL,old_filename TEXT NOT NULL,status TEXT NOT NULL DEFAULT 'pending',error TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_rename_status ON nova_rename_queue(status,created_at)"),
     env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_nova_published_date ON nova_published_songs(published_at)")
   ]);
 }
@@ -276,30 +278,23 @@ async function handle(request,env) {
      let body;try{body=await request.json();}catch{return response({error:"Invalid JSON"},400,headers);}
      const title=String(body.title||"").trim();
      if(!validText(title,80))return response({error:"Song title is required (maximum 80 characters)."},400,headers);
-     const owned=await env.DB.prepare("SELECT j.id,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated'").bind(user.google_sub,renameSongMatch[1]).first();
+     const owned=await env.DB.prepare("SELECT j.id,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(user.google_sub,renameSongMatch[1]).first();
      if(!owned)return response({error:"Completed song not found in your account."},404,headers);
-     const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
-     const filename=safeBase+".mp3";
-     try{
-       const token=await driveToken(env);
-       // Locate and verify the JSON package before changing any file or database record.
-       const pkg=await findDriveSongPackage(env,owned.id,token);
-       const renamedMp3=await renameDriveMp3(env,owned.audio_key,filename);
-       let packageResult;
-       try{
-         packageResult=await updateDriveSongPackage(pkg,title,renamedMp3,owned.id);
-       }catch(error){
-         // Best-effort rollback keeps the MP3 filename unchanged if package synchronization fails.
-         try{await renameDriveMp3(env,owned.audio_key,owned.audio_filename);}catch{}
-         throw error;
-       }
-       const now=new Date().toISOString();
-       const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=?").bind(title,renamedMp3,now,owned.id,owned.audio_key).run();
-       if(!saved.meta?.changes)throw new Error("Drive files were renamed, but Nova could not update D1. Please retry after refreshing.");
-       const confirmed=await env.DB.prepare("SELECT title,audio_filename FROM jobs WHERE id=?").bind(owned.id).first();
-       if(!confirmed||confirmed.title!==title||confirmed.audio_filename!==renamedMp3)throw new Error("Drive files were renamed, but D1 could not verify the new title and filename.");
-       return response({ok:true,verified:true,title:confirmed.title,audio_filename:confirmed.audio_filename,package_filename:packageResult.name},200,headers);
-     }catch(error){return response({error:error.message||"Could not rename this song."},502,headers);}
+     if(!owned.audio_filename)return response({error:"This song has no saved MP3 filename."},409,headers);
+     const active=await env.DB.prepare("SELECT id,status,title FROM nova_rename_queue WHERE job_id=?").bind(owned.id).first();
+     if(active?.status==="pending"||active?.status==="processing")return response({ok:true,pending:true,rename_id:active.id,title:active.title,status:active.status,message:"A rename is already in progress for this song."},202,headers);
+     const id=crypto.randomUUID(),now=new Date().toISOString();
+     await env.DB.prepare("INSERT INTO nova_rename_queue (id,job_id,google_sub,title,audio_key,old_filename,status,error,created_at,updated_at) VALUES (?,?,?,?,?,?,'pending',NULL,?,?) ON CONFLICT(job_id) DO UPDATE SET id=excluded.id,google_sub=excluded.google_sub,title=excluded.title,audio_key=excluded.audio_key,old_filename=excluded.old_filename,status='pending',error=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at")
+       .bind(id,owned.id,user.google_sub,title,owned.audio_key,owned.audio_filename,now,now).run();
+     return response({ok:true,pending:true,rename_id:id,title,status:"pending",message:"Rename queued. Colab will update Google Drive when online."},202,headers);
+   }
+   const renameStatusMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
+   if(renameStatusMatch && request.method==="GET") {
+     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
+     await ensureNovaAuthTables(env);
+     const row=await env.DB.prepare("SELECT q.id,q.title,q.status,q.error,j.audio_filename FROM nova_rename_queue q JOIN nova_job_owners o ON o.job_id=q.job_id JOIN jobs j ON j.id=q.job_id WHERE q.job_id=? AND o.google_sub=?").bind(renameStatusMatch[1],user.google_sub).first();
+     if(!row)return response({status:"none"},200,headers);
+     return response({rename_id:row.id,title:row.title,status:row.status,error:row.error||null,audio_filename:row.status==="completed"?row.audio_filename:null},200,headers);
    }
    const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
    if(publishSongMatch && request.method==="POST") {
@@ -504,6 +499,36 @@ async function handle(request,env) {
           normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
           lyrics,String(body.lyrics_language||"English").slice(0,30),now,now,now).run();
       return response({job_id:id,title,status:"approved",message:"Private test song added to the production queue. It does not use the public daily request allowance."},201,headers);
+    }
+    if(path==="/internal/renames/next" && request.method==="GET") {
+      if(!internal(request,env))return response({error:"Unauthorized worker."},401,headers);
+      await ensureNovaAuthTables(env);
+      const row=await env.DB.prepare("SELECT * FROM nova_rename_queue WHERE status='pending' OR (status='processing' AND julianday(updated_at)<julianday('now','-30 minutes')) ORDER BY created_at ASC LIMIT 1").first();
+      if(!row)return response({rename:null},200,headers);
+      const now=new Date().toISOString();
+      const claimed=await env.DB.prepare("UPDATE nova_rename_queue SET status='processing',error=NULL,updated_at=? WHERE id=? AND (status='pending' OR (status='processing' AND julianday(updated_at)<julianday('now','-30 minutes')))").bind(now,row.id).run();
+      if(!claimed.meta?.changes)return response({rename:null},200,headers);
+      return response({rename:{id:row.id,job_id:row.job_id,title:row.title,audio_key:row.audio_key,old_filename:row.old_filename}},200,headers);
+    }
+    const renameCompleteMatch=path.match(/^\/internal\/renames\/([0-9a-f-]+)\/complete$/i);
+    if(renameCompleteMatch && request.method==="POST") {
+      if(!internal(request,env))return response({error:"Unauthorized worker."},401,headers);
+      await ensureNovaAuthTables(env);
+      const row=await env.DB.prepare("SELECT * FROM nova_rename_queue WHERE id=? AND status='processing'").bind(renameCompleteMatch[1]).first();
+      if(!row)return response({error:"Rename request is not processing."},404,headers);
+      let body;try{body=await request.json();}catch{return response({error:"Invalid JSON."},400,headers);}
+      const now=new Date().toISOString();
+      if(body.ok===true) {
+        const filename=String(body.audio_filename||"").trim(),packageName=String(body.package_filename||"").trim();
+        if(!validText(filename,180)||!filename.toLowerCase().endsWith(".mp3")||!validText(packageName,180)||!packageName.toLowerCase().endsWith(".json"))return response({error:"Verified MP3 and package filenames are required."},400,headers);
+        const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=?").bind(row.title,filename,now,row.job_id,row.audio_key).run();
+        if(!saved.meta?.changes)return response({error:"The song record changed before rename completion; database was not updated."},409,headers);
+        await env.DB.prepare("UPDATE nova_rename_queue SET status='completed',error=NULL,updated_at=? WHERE id=?").bind(now,row.id).run();
+        return response({ok:true,status:"completed",title:row.title,audio_filename:filename,package_filename:packageName},200,headers);
+      }
+      const error=String(body.error||"Colab could not rename the Drive files.").slice(0,900);
+      await env.DB.prepare("UPDATE nova_rename_queue SET status='failed',error=?,updated_at=? WHERE id=?").bind(error,now,row.id).run();
+      return response({ok:true,status:"failed",error},200,headers);
     }
     if(path==="/internal/jobs/next" && request.method==="GET") {
       const job=await env.DB.prepare(`SELECT * FROM jobs WHERE status='approved'
