@@ -648,9 +648,10 @@ $("cloud-songs").addEventListener("click",async e=>{
    try{
     const r=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id)+"/rename",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({title}),cache:"no-store"});
     const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not rename this song.");
-    song.title=d.title||title;song.audio_file=d.audio_filename||song.audio_file;
-    state.projects.forEach(p=>{if(String(p.queueJobId||p.id)===id){p.title=song.title;p.audioFilename=song.audio_file;}});
-    save();renderCloudLibrary();await refreshDiscover();$("cloud-library-status").textContent='Renamed to "'+song.title+'" in Nova and Google Drive.';
+    if(!d.verified)throw new Error("Nova could not verify the updated title and MP3 filename. Refresh the library and try again.");
+    song.title=d.title;song.audio_file=d.audio_filename;
+    state.projects.forEach(p=>{if(String(p.queueJobId||p.id)===id){p.title=d.title;p.audioFilename=d.audio_filename;}});
+    save();await refreshCloudLibrary();await refreshDiscover();$("cloud-library-status").textContent='Verified: "'+d.title+'" and '+d.audio_filename+' are saved in Nova and Google Drive.';
    }catch(error){$("cloud-library-status").textContent=error.message||"Rename failed. The existing title was kept.";rename.disabled=false;rename.textContent="Edit Title";}
    return;
   }
