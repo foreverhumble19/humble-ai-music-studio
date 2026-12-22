@@ -91,40 +91,41 @@ async function renameDriveMp3(env,id,newName){
  if(!id)throw new Error("This song has no stored Google Drive MP3 to rename.");
  if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
  const token=await driveToken(env),base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id);
- const check=await fetch(base+"?fields=id,name,parents,trashed",{headers:{Authorization:"Bearer "+token}});
+ const check=await fetch(base+"?fields=id,name,parents,trashed&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
  const meta=await check.json().catch(()=>({}));
  if(!check.ok)throw new Error(check.status===404?"The MP3 was not found in Google Drive.":"Could not verify the MP3 in Google Drive.");
  if(meta.trashed)throw new Error("This MP3 is in the Google Drive trash and cannot be renamed.");
  if(!Array.isArray(meta.parents)||!meta.parents.includes(env.GOOGLE_DRIVE_FOLDER_ID))throw new Error("The MP3 is not inside Nova's configured Songs folder. Nothing was renamed.");
- const update=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
+ const update=await fetch(base+"?fields=id,name&supportsAllDrives=true",{method:"PATCH",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
  const result=await update.json().catch(()=>({}));
  if(!update.ok||!result.id)throw new Error("Google Drive could not rename the MP3.");
- const verify=await fetch(base+"?fields=id,name,parents,trashed",{headers:{Authorization:"Bearer "+token}});
+ const verify=await fetch(base+"?fields=id,name,parents,trashed&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
  const confirmed=await verify.json().catch(()=>({}));
  if(!verify.ok||confirmed.name!==newName||confirmed.trashed)throw new Error("Google Drive did not confirm the new MP3 filename. Please refresh Drive and try again.");
  return confirmed.name;
 }
 const SONG_PACKAGES_FOLDER_ID = "1n2BSlgQ2LX0PgDWoAiGMJxoygpnkiXDr";
+const SONG_PACKAGES_FOLDER_ID = "1n2BSlgQ2LX0PgDWoAiGMJxoygpnkiXDr";
 async function findDriveSongPackage(env,jobId,token){
  const account=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON||"{}");
  const email=String(account.client_email||"");
- // Search only the confirmed Song Packages folder, including shared-drive content.
- const escapedJob=String(jobId).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
- const q="'"+SONG_PACKAGES_FOLDER_ID+"' in parents and name contains '"+escapedJob+"' and mimeType='application/json' and trashed=false";
- const listUrl="https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({
-   q,pageSize:"100",corpora:"allDrives",includeItemsFromAllDrives:"true",supportsAllDrives:"true",
-   fields:"files(id,name,parents,mimeType,trashed)"
- });
- const listed=await fetch(listUrl,{headers:{Authorization:"Bearer "+token}});
- const data=await listed.json().catch(()=>({}));
- if(!listed.ok)throw new Error("Could not search your Song Packages folder in Google Drive. Confirm the service account has Editor access.");
- for(const file of (data.files||[])){
-  if(!Array.isArray(file.parents)||!file.parents.includes(SONG_PACKAGES_FOLDER_ID))continue;
-  const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
-  if(!r.ok)continue;
-  let pkg;try{pkg=await r.json();}catch{continue;}
-  if(String(pkg.project_id||"")===String(jobId))return {id:file.id,name:file.name,package:pkg,token,email};
- }
+ const q="'"+SONG_PACKAGES_FOLDER_ID+"' in parents and mimeType='application/json' and trashed=false";
+ let pageToken="";
+ do {
+  const params=new URLSearchParams({q,pageSize:"100",corpora:"allDrives",includeItemsFromAllDrives:"true",supportsAllDrives:"true",fields:"nextPageToken,files(id,name,parents,mimeType,trashed)"});
+  if(pageToken)params.set("pageToken",pageToken);
+  const listed=await fetch("https://www.googleapis.com/drive/v3/files?"+params,{headers:{Authorization:"Bearer "+token}});
+  const data=await listed.json().catch(()=>({}));
+  if(!listed.ok)throw new Error("Could not search your Song Packages folder in Google Drive. Confirm the service account has Editor access.");
+  for(const file of (data.files||[])){
+   if(!Array.isArray(file.parents)||!file.parents.includes(SONG_PACKAGES_FOLDER_ID))continue;
+   const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
+   if(!r.ok)continue;
+   let pkg;try{pkg=await r.json();}catch{continue;}
+   if(String(pkg.project_id||"")===String(jobId))return {id:file.id,name:file.name,package:pkg,token,email};
+  }
+  pageToken=data.nextPageToken||"";
+ } while(pageToken);
  throw new Error("Nova could not find this song's JSON package inside your confirmed Song Packages folder. Check that the package belongs to this song and that the service account has Editor access.");
 }
 async function updateDriveSongPackage(found,title,audioFilename,jobId){
@@ -132,12 +133,12 @@ async function updateDriveSongPackage(found,title,audioFilename,jobId){
  const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
  const newName=safeBase+"_"+jobId+".json";
  const base="https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(found.id);
- const content=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(found.id)+"?uploadType=media",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json; charset=utf-8"},body:JSON.stringify(pkg)});
+ const content=await fetch("https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(found.id)+"?uploadType=media&supportsAllDrives=true",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json; charset=utf-8"},body:JSON.stringify(pkg)});
  if(!content.ok)throw new Error("Google Drive could not update the JSON song package. Check Editor access to Song Packages.");
- const renamed=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
+ const renamed=await fetch(base+"?fields=id,name&supportsAllDrives=true",{method:"PATCH",headers:{Authorization:"Bearer "+found.token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
  const meta=await renamed.json().catch(()=>({}));
  if(!renamed.ok||meta.name!==newName)throw new Error("Google Drive updated the JSON contents but could not verify its new filename.");
- const verify=await fetch(base+"?alt=media",{headers:{Authorization:"Bearer "+found.token}});
+ const verify=await fetch(base+"?alt=media&supportsAllDrives=true",{headers:{Authorization:"Bearer "+found.token}});
  const confirmed=await verify.json().catch(()=>({}));
  if(!verify.ok||confirmed.project_id!==jobId||confirmed.title!==title||confirmed.audio_file!==audioFilename)
   throw new Error("Google Drive could not verify the updated JSON title and MP3 filename.");
