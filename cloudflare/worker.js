@@ -239,7 +239,8 @@ async function handle(request,env) {
     const owned=await env.DB.prepare("SELECT j.audio_key FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=?").bind(user.google_sub,jobId).first();
     if(!owned)return response({error:"Song not found in your library."},404,headers);
     try{if(owned.audio_key)await deleteDriveMp3(env,owned.audio_key);}catch(error){return response({error:error.message||"Google Drive deletion failed; library entry was kept."},502,headers);}
-    await env.DB.prepare("DELETE FROM nova_job_owners WHERE google_sub=? AND job_id=?").bind(user.google_sub,jobId).run();
+    await env.DB.prepare("DELETE FROM nova_published_songs WHERE google_sub=? AND job_id=?").bind(user.google_sub,jobId).run();
+     await env.DB.prepare("DELETE FROM nova_job_owners WHERE google_sub=? AND job_id=?").bind(user.google_sub,jobId).run();
     return response({ok:true,deleted:true},200,headers);
   }
 
