@@ -524,9 +524,10 @@ function renderCloudLibrary(){
   const playlistControl='<select aria-label="Add '+escapeHTML(p.title)+' to playlist" data-song-playlist="'+escapeHTML(p.id)+'" style="max-width:150px;padding:7px;font-size:11px"><option value="">No playlist</option>'+libraryPrefs.playlistNames.map(x=>'<option value="'+escapeHTML(x)+'" '+(x===currentPlaylist?'selected':'')+'>'+escapeHTML(x)+'</option>').join("")+'</select>';
   const favoriteButton='<button class="btn favorite-btn" type="button" data-favorite="'+escapeHTML(p.id)+'" aria-pressed="'+favorite+'" aria-label="'+(favorite?'Remove from':'Add to')+' favorites">'+(favorite?'♥':'♡')+'</button>';
   const deleteButton='<button class="btn" type="button" data-delete-song="'+escapeHTML(p.id)+'" style="border-color:#8b4141;color:#ff9b9b">Delete</button>';
+  const renameButton=novaSession?.token?'<button class="btn" type="button" data-rename-song="'+escapeHTML(p.id)+'">Edit Title</button>':'';
   const isPublic=publicSongIds.has(String(p.id));
   const publishButton=novaSession?.token?'<button class="btn" type="button" data-'+(isPublic?'unpublish':'publish')+'-song="'+escapeHTML(p.id)+'">'+(isPublic?'Unpublish':'Publish')+'</button>':'';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+action+deleteButton+'</div></li>';
+  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+' • '+escapeHTML(p.audio_file||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+renameButton+action+deleteButton+'</div></li>';
  }).join("");
 
 }
@@ -637,6 +638,22 @@ $("search").addEventListener("input",renderProjects);
 ["cloud-search","genre-filter","vocal-filter","playlist-filter","sort-library"].forEach(id=>$(id).addEventListener(id==="cloud-search"?"input":"change",renderCloudLibrary));
 $("cloud-songs").addEventListener("click",async e=>{
  const f=e.target.closest("[data-favorite]");if(f){const id=String(f.dataset.favorite);libraryPrefs.favorites=libraryPrefs.favorites.includes(id)?libraryPrefs.favorites.filter(x=>x!==id):[...libraryPrefs.favorites,id];saveLibraryPrefs();renderCloudLibrary();return;}
+  const rename=e.target.closest("[data-rename-song]");
+  if(rename){
+   const id=String(rename.dataset.renameSong),song=cloudSongs.find(x=>String(x.id)===id);
+   if(!song||!novaSession?.token){$("cloud-library-status").textContent="Sign in to rename songs.";return;}
+   const entered=prompt("Enter a new title for this song:",song.title||"");if(entered===null)return;
+   const title=entered.trim();if(!title||title.length>80){$("cloud-library-status").textContent="Enter a title between 1 and 80 characters.";return;}if(title===song.title)return;
+   rename.disabled=true;rename.textContent="Renaming…";
+   try{
+    const r=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id)+"/rename",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({title}),cache:"no-store"});
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not rename this song.");
+    song.title=d.title||title;song.audio_file=d.audio_filename||song.audio_file;
+    state.projects.forEach(p=>{if(String(p.queueJobId||p.id)===id){p.title=song.title;p.audioFilename=song.audio_file;}});
+    save();renderCloudLibrary();await refreshDiscover();$("cloud-library-status").textContent='Renamed to "'+song.title+'" in Nova and Google Drive.';
+   }catch(error){$("cloud-library-status").textContent=error.message||"Rename failed. The existing title was kept.";rename.disabled=false;rename.textContent="Edit Title";}
+   return;
+  }
  const publish=e.target.closest("[data-publish-song],[data-unpublish-song]");
   if(publish){
    const id=String(publish.dataset.publishSong||publish.dataset.unpublishSong),unpublishing=!!publish.dataset.unpublishSong;
