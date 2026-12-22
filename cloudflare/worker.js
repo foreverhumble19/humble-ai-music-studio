@@ -105,7 +105,7 @@ async function renameDriveMp3(env,id,newName){
  return confirmed.name;
 }
 const SONG_PACKAGES_FOLDER_ID = "1n2BSlgQ2LX0PgDWoAiGMJxoygpnkiXDr";
-const SONG_PACKAGES_FOLDER_ID = "1n2BSlgQ2LX0PgDWoAiGMJxoygpnkiXDr";
+
 async function findDriveSongPackage(env,jobId,token){
  const account=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON||"{}");
  const email=String(account.client_email||"");
