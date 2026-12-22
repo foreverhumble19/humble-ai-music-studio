@@ -647,11 +647,23 @@ $("cloud-songs").addEventListener("click",async e=>{
    rename.disabled=true;rename.textContent="Renaming…";
    try{
     const r=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id)+"/rename",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({title}),cache:"no-store"});
-    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not rename this song.");
-    if(!d.verified)throw new Error("Nova could not verify the updated title and MP3 filename. Refresh the library and try again.");
-    song.title=d.title;song.audio_file=d.audio_filename;
-    state.projects.forEach(p=>{if(String(p.queueJobId||p.id)===id){p.title=d.title;p.audioFilename=d.audio_filename;}});
-    save();await refreshCloudLibrary();await refreshDiscover();$("cloud-library-status").textContent='Verified: "'+d.title+'" and '+d.audio_filename+' are saved in Nova and Google Drive.';
+    const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Could not queue this rename.");
+    if(!d.pending)throw new Error("Nova did not confirm that the rename was queued.");
+    $("cloud-library-status").textContent='Renaming "'+title+'"... Colab will update Google Drive when it is online.';
+    let finalStatus=null;
+    for(let attempt=0;attempt<120;attempt++){
+     await new Promise(resolve=>setTimeout(resolve,3000));
+     const check=await fetch(QUEUE_API+"/api/me/jobs/"+encodeURIComponent(id)+"/rename",{method:"GET",headers:sessionHeaders(),cache:"no-store"});
+     const status=await check.json().catch(()=>({}));
+     if(!check.ok)throw new Error(status.error||"Could not check rename status.");
+     if(status.status==="completed"){finalStatus=status;break;}
+     if(status.status==="failed")throw new Error(status.error||"Colab could not rename the Drive files.");
+     $("cloud-library-status").textContent='Renaming "'+title+'"... waiting for Colab and Google Drive.';
+    }
+    if(!finalStatus)throw new Error("Rename is still queued. Keep Colab running and refresh your library later.");
+    song.title=finalStatus.title;song.audio_file=finalStatus.audio_filename;
+    state.projects.forEach(p=>{if(String(p.queueJobId||p.id)===id){p.title=finalStatus.title;p.audioFilename=finalStatus.audio_filename;}});
+    save();await refreshCloudLibrary();await refreshDiscover();$("cloud-library-status").textContent='Verified: "'+finalStatus.title+'" and '+finalStatus.audio_filename+' are saved in Nova and Google Drive.';
    }catch(error){$("cloud-library-status").textContent=error.message||"Rename failed. The existing title was kept.";rename.disabled=false;rename.textContent="Edit Title";}
    return;
   }
