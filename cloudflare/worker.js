@@ -104,21 +104,28 @@ async function renameDriveMp3(env,id,newName){
  if(!verify.ok||confirmed.name!==newName||confirmed.trashed)throw new Error("Google Drive did not confirm the new MP3 filename. Please refresh Drive and try again.");
  return confirmed.name;
 }
+const SONG_PACKAGES_FOLDER_ID = "1n2BSlgQ2LX0PgDWoAiGMJxoygpnkiXDr";
 async function findDriveSongPackage(env,jobId,token){
  const account=JSON.parse(env.GOOGLE_SERVICE_ACCOUNT_JSON||"{}");
  const email=String(account.client_email||"");
- const q="name contains '"+String(jobId).replace(/\\/g,"\\\\").replace(/'/g,"\\'")+"' and mimeType='application/json' and trashed=false";
- const listUrl="https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({q,pageSize:"100",fields:"files(id,name,parents,trashed)"});
+ // Search only the confirmed Song Packages folder, including shared-drive content.
+ const escapedJob=String(jobId).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+ const q="'"+SONG_PACKAGES_FOLDER_ID+"' in parents and name contains '"+escapedJob+"' and mimeType='application/json' and trashed=false";
+ const listUrl="https://www.googleapis.com/drive/v3/files?"+new URLSearchParams({
+   q,pageSize:"100",corpora:"allDrives",includeItemsFromAllDrives:"true",supportsAllDrives:"true",
+   fields:"files(id,name,parents,mimeType,trashed)"
+ });
  const listed=await fetch(listUrl,{headers:{Authorization:"Bearer "+token}});
  const data=await listed.json().catch(()=>({}));
- if(!listed.ok)throw new Error("Could not search Song Packages in Google Drive. Share the Song Packages folder with "+email+" as an Editor, then retry.");
+ if(!listed.ok)throw new Error("Could not search your Song Packages folder in Google Drive. Confirm the service account has Editor access.");
  for(const file of (data.files||[])){
-  const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media",{headers:{Authorization:"Bearer "+token}});
+  if(!Array.isArray(file.parents)||!file.parents.includes(SONG_PACKAGES_FOLDER_ID))continue;
+  const r=await fetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media&supportsAllDrives=true",{headers:{Authorization:"Bearer "+token}});
   if(!r.ok)continue;
   let pkg;try{pkg=await r.json();}catch{continue;}
   if(String(pkg.project_id||"")===String(jobId))return {id:file.id,name:file.name,package:pkg,token,email};
  }
- throw new Error("Nova could not find this song's JSON package in Google Drive. Share the 'Humble AI Music Studio/Song Packages' folder with "+email+" as an Editor, then retry.");
+ throw new Error("Nova could not find this song's JSON package inside your confirmed Song Packages folder. Check that the package belongs to this song and that the service account has Editor access.");
 }
 async function updateDriveSongPackage(found,title,audioFilename,jobId){
  const pkg={...found.package,title,audio_file:audioFilename};
