@@ -99,7 +99,10 @@ async function renameDriveMp3(env,id,newName){
  const update=await fetch(base+"?fields=id,name",{method:"PATCH",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:JSON.stringify({name:newName})});
  const result=await update.json().catch(()=>({}));
  if(!update.ok||!result.id)throw new Error("Google Drive could not rename the MP3.");
- return result.name||newName;
+ const verify=await fetch(base+"?fields=id,name,parents,trashed",{headers:{Authorization:"Bearer "+token}});
+ const confirmed=await verify.json().catch(()=>({}));
+ if(!verify.ok||confirmed.name!==newName||confirmed.trashed)throw new Error("Google Drive did not confirm the new MP3 filename. Please refresh Drive and try again.");
+ return confirmed.name;
 }
 async function deleteDriveMp3(env,id){
  if(!id)return;if(!env.GOOGLE_DRIVE_FOLDER_ID)throw new Error("Google Drive folder is not configured.");
@@ -240,8 +243,11 @@ async function handle(request,env) {
      try{
        const renamed=await renameDriveMp3(env,owned.audio_key,filename);
        const now=new Date().toISOString();
-       await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=?").bind(title,renamed,now,owned.id).run();
-       return response({ok:true,title,audio_filename:renamed},200,headers);
+       const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=?").bind(title,renamed,now,owned.id,owned.audio_key).run();
+       if(!saved.meta?.changes)throw new Error("Google Drive filename changed, but Nova could not update the song record. Refresh your library before retrying.");
+       const confirmed=await env.DB.prepare("SELECT title,audio_filename FROM jobs WHERE id=?").bind(owned.id).first();
+       if(!confirmed||confirmed.title!==title||confirmed.audio_filename!==renamed)throw new Error("Nova could not verify the saved title and MP3 filename. Refresh your library.");
+       return response({ok:true,verified:true,title:confirmed.title,audio_filename:confirmed.audio_filename},200,headers);
      }catch(error){return response({error:error.message||"Could not rename this song."},502,headers);}
    }
    const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
