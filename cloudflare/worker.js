@@ -261,7 +261,7 @@ async function handle(request,env) {
     if(!user) return response({error:"Please sign in again."},401,headers);
     return response({user:{email:user.email,name:user.name||""}},200,headers);
   }
-   const renameSongMatch=path.match(/^\\/api\\/me\\/jobs\\/([0-9a-f-]+)\\/rename$/i);
+   const renameSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
    if(renameSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
      await ensureNovaAuthTables(env);
