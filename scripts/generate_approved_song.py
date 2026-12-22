@@ -365,41 +365,12 @@ drive = build(
 
 parent_id = os.environ["GOOGLE_DRIVE_FOLDER_ID"]
 
-folder_name = "Instrumentals" if instrumental else "Songs"
-
-
-# ============================================================
-# FIND OR CREATE PRIVATE DESTINATION FOLDER
-# ============================================================
-
-query = (
-    f"name = '{folder_name}' "
-    f"and '{parent_id}' in parents "
-    "and mimeType = 'application/vnd.google-apps.folder' "
-    "and trashed = false"
-)
-
-folders = drive.files().list(
-    q=query,
-    fields="files(id,name)"
-).execute().get("files", [])
-
-if folders:
-    destination_id = folders[0]["id"]
-    print("Using existing folder:", folder_name)
-else:
-    folder = drive.files().create(
-        body={
-            "name": folder_name,
-            "mimeType": "application/vnd.google-apps.folder",
-            "parents": [parent_id]
-        },
-        fields="id"
-    ).execute()
-
-    destination_id = folder["id"]
-    print("Created folder:", folder_name)
-
+# GOOGLE_DRIVE_FOLDER_ID is Nova's final Songs folder, not its parent.
+# Save directly into it so the Colab worker and API uploader reuse the
+# same canonical MP3 instead of creating copies in nested Songs folders.
+destination_id = parent_id
+folder_name = "configured Nova Songs folder"
+print("Using configured Google Drive folder:", destination_id)
 
 # ============================================================
 # UPLOAD MP3 PRIVATELY
@@ -427,7 +398,10 @@ existing_files = drive.files().list(
     ),
     pageSize=10,
     orderBy="createdTime",
-    fields="files(id,name,webViewLink)"
+    fields="files(id,name,webViewLink)",
+    corpora="allDrives",
+    includeItemsFromAllDrives=True,
+    supportsAllDrives=True
 ).execute().get("files", [])
 
 media = MediaFileUpload(
@@ -444,7 +418,8 @@ if existing_files:
     uploaded_file = drive.files().update(
         fileId=canonical["id"],
         media_body=media,
-        fields="id,name,webViewLink"
+        fields="id,name,webViewLink",
+        supportsAllDrives=True
     ).execute()
     print("Updated existing Google Drive MP3:", uploaded_file["name"])
 else:
@@ -454,7 +429,8 @@ else:
             "parents": [destination_id]
         },
         media_body=media,
-        fields="id,name,webViewLink"
+        fields="id,name,webViewLink",
+        supportsAllDrives=True
     ).execute()
     print("Created Google Drive MP3:", uploaded_file["name"])
 
