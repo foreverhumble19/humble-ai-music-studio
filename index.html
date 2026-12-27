@@ -347,7 +347,8 @@ function renderReview(){
  if(!p){box.innerHTML='<p class="empty">No song selected. Click Review on a project in your Music Library.</p>';return;}
  const approved=p.lyricsApproved===true;
  const canApprove=!!(p.queueJobId&&p.queueAccessToken)&&!approved;
- box.innerHTML=`<h3>${escapeHTML(p.title)}</h3><div class="review-status">Status: <strong>${escapeHTML(lyricsStatus(p))}</strong></div><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(p.lyricsLanguage||"English")}</p><label>Your submitted lyrics<textarea id="review-lyrics" maxlength="12000" readonly>${escapeHTML(p.lyrics||"")}</textarea></label><div class="review-actions"><button class="approve-btn" id="approve-lyrics" ${canApprove?"":"disabled"}>${approved?"Lyrics Approved":canApprove?"Approve Lyrics":"Queue Approval Unavailable"}</button></div><p class="review-note">${approved?"Your approval has been saved. Your song is waiting for music creation.":canApprove?"Review your submitted lyrics, then approve them to continue. Submitted lyrics are read-only here; create a new request if you need to change them.":"This project cannot be approved here. Please submit a new song request to continue."}</p>`;
+ const queueLine=p.queueStatus==="processing"?"Your song is being generated now.":p.queueStatus==="generated"?"Your song is complete!":p.queueStatus==="failed"?"Generation failed: "+(p.queueError||"Please contact support."):(Number(p.queuePosition)>0?"Queue #"+p.queuePosition+" of "+(p.queueTotal||p.queuePosition)+" — "+Math.max(0,p.queuePosition-1)+" song(s) ahead.":approved?"Waiting for the GPU worker to pick up your song.":"Approve your lyrics to join the production queue.");
+ box.innerHTML=`<h3>${escapeHTML(p.title)}</h3><div class="review-status">Status: <strong>${escapeHTML(lyricsStatus(p))}</strong></div><div class="approval" id="live-queue-position" style="margin:10px 0">${escapeHTML(queueLine)}</div><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))} • ${escapeHTML(p.lyricsLanguage||"English")}</p><label>Your submitted lyrics<textarea id="review-lyrics" maxlength="12000" readonly>${escapeHTML(p.lyrics||"")}</textarea></label><div class="review-actions"><button class="approve-btn" id="approve-lyrics" ${canApprove?"":"disabled"}>${approved?"Lyrics Approved":canApprove?"Approve Lyrics":"Queue Approval Unavailable"}</button></div><p class="review-note">${approved?"Your approval has been saved. Your live queue position updates automatically.":canApprove?"Review your submitted lyrics, then approve them to continue. Submitted lyrics are read-only here; create a new request if you need to change them.":"This project cannot be approved here. Please submit a new song request to continue."}</p>`;
  $("approve-lyrics").addEventListener("click",async()=>{
   if(!p.queueJobId||!p.queueAccessToken){alert("This project is not connected to an active song request. Please submit it again from Create Music.");return;}
   const button=$("approve-lyrics");button.disabled=true;button.textContent="Sending approval…";
@@ -357,6 +358,7 @@ function renderReview(){
    if(!response.ok)throw new Error(data.error||"Approval failed (HTTP "+response.status+").");
    p.lyricsApproved=true;p.lyricsStatus="Approved — sent to production queue";p.queueStatus=data.status||"approved";p.lyricsApprovedAt=new Date().toISOString();
    p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics approved and released to production queue: "+p.title);save();render();
+   await refreshQueuePositions();
    alert("Lyrics approved! Your song is now waiting for music creation.");
   }catch(error){button.disabled=false;button.textContent="Approve Lyrics";alert("Could not approve this song: "+error.message);}
  });
@@ -691,7 +693,27 @@ $("cloud-songs").addEventListener("click",async e=>{
 $("cloud-songs").addEventListener("change",e=>{const select=e.target.closest("[data-song-playlist]");if(!select)return;const id=String(select.dataset.songPlaylist);if(select.value)libraryPrefs.playlists[id]=select.value;else delete libraryPrefs.playlists[id];saveLibraryPrefs();renderCloudLibrary();});
 $("create-playlist").addEventListener("click",()=>{const name=prompt("Name your playlist:");if(!name||!name.trim())return;const clean=name.trim().slice(0,40);if(!libraryPrefs.playlistNames.includes(clean))libraryPrefs.playlistNames.push(clean);saveLibraryPrefs();populateLibraryFilters();$("playlist-filter").value=clean;renderCloudLibrary();});
 
-async function refreshWorkerStatus(){
+async async function refreshQueuePositions(){
+ const pending=state.projects.filter(p=>p.queueJobId&&p.queueAccessToken&&p.lyricsApproved===true&&!["generated","failed"].includes(p.queueStatus));
+ if(!pending.length)return;
+ await Promise.all(pending.map(async p=>{
+  try{
+   const r=await fetch(QUEUE_API+"/api/jobs/"+encodeURIComponent(p.queueJobId),{headers:{"Authorization":"Bearer "+p.queueAccessToken},cache:"no-store"});
+   if(!r.ok)return;
+   const d=await r.json();
+   p.queueStatus=d.status||p.queueStatus;
+   p.queuePosition=Number.isInteger(d.queue_position)?d.queue_position:null;
+   p.queueTotal=Number(d.queue_total)||0;
+   p.queueError=d.error||"";
+  }catch{}
+ }));
+ save();
+ const active=state.projects.find(p=>p.id===state.activeReviewId);
+ if(active&&active.queueJobId)renderReview();
+ renderProjects();
+}
+setInterval(refreshQueuePositions,15000);
+function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
  status.textContent="Checking music creation status…";
