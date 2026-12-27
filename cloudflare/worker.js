@@ -470,7 +470,19 @@ async function handle(request,env) {
     }
     if(request.method==="GET") {
       const audioUrl=job.status==="generated"&&job.audio_key?driveDownloadUrl(job.audio_key):null;
+      let queuePosition=null,queueTotal=0;
+      if(job.status==="approved") {
+        const ahead=await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs
+          WHERE status IN ('approved','processing') AND created_at < ?`).bind(job.created_at).first();
+        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('approved','processing')").first();
+        queuePosition=(ahead?.n||0)+1;
+        queueTotal=total?.n||0;
+      } else if(job.status==="processing") {
+        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('approved','processing')").first();
+        queueTotal=total?.n||0;
+      }
       return response({job_id:id,title:job.title,status:job.status,lyrics_approved:!!job.lyrics_approved,
+        queue_position:queuePosition,queue_total:queueTotal,
         created_at:job.created_at,updated_at:job.updated_at,generated_at:job.generated_at,
         audio_url:audioUrl,audio_filename:job.audio_filename||null,
         error:job.status==="failed"?job.error:null},200,headers);
