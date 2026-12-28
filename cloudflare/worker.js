@@ -543,27 +543,30 @@ async function handle(request,env) {
       return response({ok:true,status:"failed",error},200,headers);
     }
     if(path==="/internal/jobs/next" && request.method==="GET") {
-      const job=await env.DB.prepare(`SELECT * FROM jobs WHERE status='approved'
-        OR (status='processing' AND julianday(updated_at) < julianday('now','-90 minutes'))
-        ORDER BY created_at ASC LIMIT 1`).first();
+      for (const sql of ["ALTER TABLE jobs ADD COLUMN worker_id TEXT", "ALTER TABLE jobs ADD COLUMN lease_expires_at TEXT"]) {
+        try { await env.DB.prepare(sql).run(); } catch (e) { if (!String(e).toLowerCase().includes("duplicate column")) throw e; }
+      }
+      const workerId=String(url.searchParams.get("worker_id")||"").trim();
+      if(!/^[A-Za-z0-9_-]{8,80}$/.test(workerId)) return response({error:"A valid worker_id is required."},400,headers);
+      const job=await env.DB.prepare("SELECT * FROM jobs WHERE status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now'))) ORDER BY created_at ASC LIMIT 1").first();
       if(!job) return response({job:null},200,headers);
-      const now=new Date().toISOString();
-      const claim=await env.DB.prepare("UPDATE jobs SET status='processing',updated_at=?,started_at=? WHERE id=? AND (status='approved' OR (status='processing' AND julianday(updated_at) < julianday('now','-90 minutes')))").bind(now,now,job.id).run();
+      const now=new Date().toISOString(), lease=new Date(Date.now()+90*60*1000).toISOString();
+      const claim=await env.DB.prepare("UPDATE jobs SET status='processing',worker_id=?,lease_expires_at=?,updated_at=?,started_at=COALESCE(started_at,?) WHERE id=? AND (status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now'))))").bind(workerId,lease,now,now,job.id).run();
       if(!claim.meta?.changes) return response({job:null},200,headers);
-      return response({job:{id:job.id,title:job.title,idea:job.idea,genre:job.genre,mood:job.mood,vocal:job.vocal,
-        duration:job.duration,bpm:job.bpm,lyrics:job.lyrics,lyrics_language:job.lyrics_language}},200,headers);
+      return response({job:{id:job.id,title:job.title,idea:job.idea,genre:job.genre,mood:job.mood,vocal:job.vocal,duration:job.duration,bpm:job.bpm,lyrics:job.lyrics,lyrics_language:job.lyrics_language}},200,headers);
     }
     const audioMatch=path.match(/^\/internal\/jobs\/([0-9a-f-]+)\/audio$/i);
     if(audioMatch && request.method==="PUT") {
       const id=audioMatch[1], job=await env.DB.prepare("SELECT * FROM jobs WHERE id=?").bind(id).first();
       if(!job || job.status!=="processing") return response({error:"Job is not currently processing."},409,headers);
       let body;try{body=await request.json();}catch{return response({error:"Expected JSON metadata."},400,headers);}
+      if(!body.worker_id || job.worker_id!==String(body.worker_id)) return response({error:"This job is leased to a different worker."},409,headers);
       const fileId=String(body.drive_file_id||"").trim();
       const filename=String(body.audio_filename||"").trim().slice(0,180);
       if(!/^[A-Za-z0-9_-]{10,}$/.test(fileId)) return response({error:"A valid Google Drive file ID is required."},400,headers);
       if(!validText(filename,180)||!filename.toLowerCase().endsWith(".mp3")) return response({error:"A valid MP3 filename is required."},400,headers);
       const now=new Date().toISOString();
-      await env.DB.prepare("UPDATE jobs SET status='generated',audio_key=?,audio_filename=?,generated_at=?,updated_at=?,error=NULL WHERE id=?")
+      await env.DB.prepare("UPDATE jobs SET status='generated',audio_key=?,audio_filename=?,generated_at=?,updated_at=?,error=NULL,lease_expires_at=NULL,worker_id=NULL WHERE id=?")
         .bind(fileId,filename,now,now,id).run();
       return response({job_id:id,status:"generated",generated_at:now,audio_url:driveDownloadUrl(fileId)},200,headers);
     }
@@ -571,8 +574,10 @@ async function handle(request,env) {
     if(failMatch && request.method==="POST") {
       let body={};try{body=await request.json();}catch{}
       const now=new Date().toISOString();
-      await env.DB.prepare("UPDATE jobs SET status='failed',error=?,updated_at=? WHERE id=?")
-        .bind(String(body.error||"Generation failed").slice(0,1000),now,failMatch[1]).run();
+      const job=await env.DB.prepare("SELECT worker_id,status FROM jobs WHERE id=?").bind(failMatch[1]).first();
+      if(!job || job.status!=="processing" || job.worker_id!==String(body.worker_id||"")) return response({error:"This job is not leased to this worker."},409,headers);
+      await env.DB.prepare("UPDATE jobs SET status='failed',error=?,updated_at=?,lease_expires_at=NULL,worker_id=NULL WHERE id=? AND worker_id=?")
+        .bind(String(body.error||"Generation failed").slice(0,1000),now,failMatch[1],String(body.worker_id)).run();
       return response({ok:true},200,headers);
     }
     if(path==="/internal/worker/status" && request.method==="POST") {
