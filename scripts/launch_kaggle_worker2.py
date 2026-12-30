@@ -34,11 +34,11 @@ def transform_session_11(source):
     # executable structure rather than requiring a byte-for-byte comment match.
     source = source.replace("\r\n", "\n").replace("\r", "\n")
     gate_pattern = re.compile(
-        r'(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False[ \\t]*\n'
-        r'[ \\t]*\n'
-        r'if not RUN_ONE_LIVE_QUEUE_JOB:[ \\t]*\n'
-        r'[ \\t]+print\\([^\n]*\\)[ \\t]*\n'
-        r'else:[ \\t]*\n'
+        r'(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False[ \\t]*\\n'
+        r'[ \\t]*\\n'
+        r'if not RUN_ONE_LIVE_QUEUE_JOB:[ \\t]*\\n'
+        r'[ \\t]+print\\([^\\n]*\\)[ \\t]*\\n'
+        r'else:[ \\t]*\\n'
     )
     gate_match = gate_pattern.search(source)
     if not gate_match:
