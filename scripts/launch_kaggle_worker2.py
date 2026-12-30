@@ -73,6 +73,12 @@ def transform_session_11(source):
         raise RuntimeError("Could not find the expected empty-queue branch in Session 11; refusing automatic rewrite.")
     body = body.replace(old_empty, new_empty, 1)
 
+    # The replacement adds lines, so rebuild multiline-string protection from the final body.
+    protected_string_lines = set()
+    for token in tokenize.generate_tokens(io.StringIO(body).readline):
+        if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+            protected_string_lines.update(range(token.start[0], token.end[0] + 1))
+
     header = (
         "# SESSION 11 — Automatic Kaggle Worker #2 queue processor.\n"
         "# This version is launched on demand by GitHub Actions and exits after an idle window.\n"
