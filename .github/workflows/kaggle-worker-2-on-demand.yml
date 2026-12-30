@@ -10,6 +10,7 @@ on:
         type: choice
         options:
           - validate
+          - diagnose
           - launch
         default: validate
 
@@ -40,6 +41,12 @@ jobs:
         run: |
           python -m py_compile scripts/launch_kaggle_worker2.py
           python scripts/launch_kaggle_worker2.py --test-local
+
+      - name: Diagnose remote Kaggle notebook without modifying or launching it
+        if: inputs.mode == 'diagnose'
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: python scripts/launch_kaggle_worker2.py --diagnose-remote
 
       - name: Launch Kaggle notebook
         if: inputs.mode == 'launch'
