@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+"""Create an automatic queue-draining version of the existing Kaggle Worker #2 notebook."""
+import json
+import os
+import sys
+import pathlib
+import re
+import subprocess
+import tempfile
+
+KERNEL_ID = "jihangaming/nova-worker-2-kaggle"
+IDLE_EXIT_SECONDS = int(os.environ.get("NOVA_IDLE_EXIT_SECONDS", "300"))
+POLL_SECONDS = int(os.environ.get("NOVA_POLL_SECONDS", "30"))
+RUN_TIMEOUT_SECONDS = int(os.environ.get("NOVA_KAGGLE_TIMEOUT_SECONDS", "21600"))
+
+
+def run(command, cwd=None):
+    print("+", " ".join(command), flush=True)
+    subprocess.run(command, cwd=cwd, check=True)
+
+
+def transform_session_11(source):
+    """Turn the existing one-job opt-in cell into a queue-draining loop."""
+    old_gate = (
+        "# SESSION 11 — Process ONE approved Nova website job.\n"
+        "# Leave False during Run All. Set True only when one approved job is ready.\n"
+        "RUN_ONE_LIVE_QUEUE_JOB = False\n\n"
+        "if not RUN_ONE_LIVE_QUEUE_JOB:\n"
+        "    print(\"SESSION 11 SKIPPED — set RUN_ONE_LIVE_QUEUE_JOB = True to process one approved website song.\")\n"
+        "else:\n"
+    )
+    if old_gate not in source:
+        raise RuntimeError("Could not find the expected Session 11 manual safety switch; refusing to modify an unexpected notebook.")
+
+    body = source.split(old_gate, 1)[1]
+    import io
+    import tokenize
+    lines = body.splitlines()
+    protected_string_lines = set()
+    for token in tokenize.generate_tokens(io.StringIO("if True:\n" + body).readline):
+        if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+            # Token positions include the synthetic "if True:" line above; convert them back to body-relative lines.
+            protected_string_lines.update(range(token.start[0] - 1, token.end[0]))
+    dedented = []
+    for line_number, line in enumerate(lines, start=1):
+        if line_number not in protected_string_lines and line:
+            if not line.startswith("    "):
+                raise RuntimeError("Session 11 indentation differs from the verified manual notebook; refusing automatic rewrite.")
+            line = line[4:]
+        dedented.append(line)
+    body = "\n".join(dedented)
+
+    old_empty = (
+        '    if not job:\n'
+        '        print("No approved song is waiting. No job was claimed.")\n'
+        '    else:\n'
+    )
+    new_empty = (
+        '    if not job:\n'
+        '        if auto_idle_since is None:\n'
+        '            auto_idle_since = time.monotonic()\n'
+        '            print("Queue is empty. Waiting briefly for newly approved songs...")\n'
+        '        idle_for = time.monotonic() - auto_idle_since\n'
+        '        if idle_for >= AUTO_IDLE_EXIT_SECONDS:\n'
+        '            print(f"No approved jobs for {int(idle_for)} seconds. Kaggle Worker #2 is exiting to avoid idle GPU usage.")\n'
+        '            break\n'
+        '        time.sleep(AUTO_POLL_SECONDS)\n'
+        '        continue\n'
+        '    else:\n'
+        '        auto_idle_since = None\n'
+    )
+    if old_empty not in body:
+        raise RuntimeError("Could not find the expected empty-queue branch in Session 11; refusing automatic rewrite.")
+    body = body.replace(old_empty, new_empty, 1)
+
+    # The replacement adds lines, so rebuild multiline-string protection from the final body.
+    protected_string_lines = set()
+    for token in tokenize.generate_tokens(io.StringIO(body).readline):
+        if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+            protected_string_lines.update(range(token.start[0], token.end[0] + 1))
+
+    header = (
+        "# SESSION 11 — Automatic Kaggle Worker #2 queue processor.\n"
+        "# This version is launched on demand by GitHub Actions and exits after an idle window.\n"
+        f"AUTO_IDLE_EXIT_SECONDS = {IDLE_EXIT_SECONDS}\n"
+        f"AUTO_POLL_SECONDS = {POLL_SECONDS}\n"
+        "import time\n"
+        "auto_idle_since = None\n"
+        "print(f'Automatic queue mode: poll every {AUTO_POLL_SECONDS}s; exit after {AUTO_IDLE_EXIT_SECONDS}s with no queued jobs.')\n"
+        "while True:\n"
+    )
+    indented_body = "\n".join(
+        ("    " + line) if line and line_number not in protected_string_lines else line
+        for line_number, line in enumerate(body.splitlines(), start=1)
+    )
+    return header + indented_body + "\n"
+
+
+def main():
+    if "--test-local" in sys.argv:
+        local_notebook = pathlib.Path(__file__).resolve().parent.parent / "kaggle" / "Nova_Worker_2_Kaggle.ipynb"
+        notebook = json.loads(local_notebook.read_text(encoding="utf-8"))
+        candidates = []
+        for index, cell in enumerate(notebook.get("cells", [])):
+            if cell.get("cell_type") == "code":
+                source = cell.get("source", [])
+                source = "".join(source) if isinstance(source, list) else str(source)
+                if "RUN_ONE_LIVE_QUEUE_JOB = False" in source:
+                    candidates.append((index, source))
+        if len(candidates) != 1:
+            raise RuntimeError(f"Expected exactly one manual Session 11 cell in the repository notebook, found {len(candidates)}.")
+        index, source = candidates[0]
+        transformed = transform_session_11(source)
+        compile(transformed, f"session_11_cell_{index}", "exec")
+        print("LOCAL TRANSFORM TEST PASSED — automatic loop compiles and manual notebook remains unchanged.", flush=True)
+        return
+
+    if not os.environ.get("KAGGLE_API_TOKEN"):
+        raise RuntimeError("KAGGLE_API_TOKEN secret is missing.")
+    with tempfile.TemporaryDirectory(prefix="nova-kaggle-worker2-") as tmp:
+        folder = pathlib.Path(tmp)
+        run(["kaggle", "kernels", "pull", KERNEL_ID, "-p", str(folder), "-m"])
+        metadata_path = folder / "kernel-metadata.json"
+        if not metadata_path.is_file():
+            raise RuntimeError("Kaggle did not return kernel-metadata.json.")
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if metadata.get("id") != KERNEL_ID:
+            raise RuntimeError(f"Pulled unexpected Kaggle kernel: {metadata.get('id')!r}")
+        if str(metadata.get("enable_gpu", "false")).strip().lower() not in ("true", "1"):
+            raise RuntimeError("The existing Kaggle kernel metadata does not have GPU enabled.")
+        if "jihangaming/nova-ace-step-models" not in metadata.get("dataset_sources", []):
+            raise RuntimeError("The private Nova ACE-Step model dataset is not attached to this Kaggle kernel.")
+        notebook_path = folder / metadata["code_file"]
+        if not notebook_path.is_file() or notebook_path.suffix.lower() != ".ipynb":
+            raise RuntimeError("The pulled Kaggle kernel is not the expected notebook.")
+        notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+        matches = []
+        for index, cell in enumerate(notebook.get("cells", [])):
+            if cell.get("cell_type") != "code":
+                continue
+            source = cell.get("source", [])
+            source = "".join(source) if isinstance(source, list) else str(source)
+            if "RUN_ONE_LIVE_QUEUE_JOB = False" in source:
+                matches.append((index, cell, source))
+        if len(matches) != 1:
+            raise RuntimeError(f"Expected exactly one manual Session 11 cell, found {len(matches)}.")
+        index, cell, source = matches[0]
+        transformed = transform_session_11(source)
+        compile(transformed, f"session_11_cell_{index}", "exec")
+        cell["source"] = transformed.splitlines(keepends=True)
+        cell["execution_count"] = None
+        cell["outputs"] = []
+        notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        metadata["enable_gpu"] = "true"
+        metadata["enable_internet"] = "true"
+        metadata["machine_shape"] = "NvidiaTeslaT4"
+        metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+
+        # Re-parse and compile the transformed cell before uploading anything to Kaggle.
+        check = json.loads(notebook_path.read_text(encoding="utf-8"))
+        checked_source = "".join(check["cells"][index]["source"])
+        compile(checked_source, "session_11_automatic", "exec")
+        print("Notebook preflight passed: one live queue cell transformed; private model dataset retained; GPU T4 x2 requested.", flush=True)
+        run(["kaggle", "kernels", "push", "-p", str(folder), "--accelerator", "NvidiaTeslaT4", "--timeout", str(RUN_TIMEOUT_SECONDS)])
+        print("Kaggle Worker #2 launch request submitted.", flush=True)
+
+
+if __name__ == "__main__":
+    main()
