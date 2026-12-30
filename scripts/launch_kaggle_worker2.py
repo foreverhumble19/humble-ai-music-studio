@@ -2,6 +2,7 @@
 """Create an automatic queue-draining version of the existing Kaggle Worker #2 notebook."""
 import json
 import os
+import sys
 import pathlib
 import re
 import subprocess
@@ -85,6 +86,24 @@ def transform_session_11(source):
 
 
 def main():
+    if "--test-local" in sys.argv:
+        local_notebook = pathlib.Path(__file__).resolve().parent.parent / "kaggle" / "Nova_Worker_2_Kaggle.ipynb"
+        notebook = json.loads(local_notebook.read_text(encoding="utf-8"))
+        candidates = []
+        for index, cell in enumerate(notebook.get("cells", [])):
+            if cell.get("cell_type") == "code":
+                source = cell.get("source", [])
+                source = "".join(source) if isinstance(source, list) else str(source)
+                if "RUN_ONE_LIVE_QUEUE_JOB = False" in source:
+                    candidates.append((index, source))
+        if len(candidates) != 1:
+            raise RuntimeError(f"Expected exactly one manual Session 11 cell in the repository notebook, found {len(candidates)}.")
+        index, source = candidates[0]
+        transformed = transform_session_11(source)
+        compile(transformed, f"session_11_cell_{index}", "exec")
+        print("LOCAL TRANSFORM TEST PASSED — automatic loop compiles and manual notebook remains unchanged.", flush=True)
+        return
+
     if not os.environ.get("KAGGLE_API_TOKEN"):
         raise RuntimeError("KAGGLE_API_TOKEN secret is missing.")
     with tempfile.TemporaryDirectory(prefix="nova-kaggle-worker2-") as tmp:
