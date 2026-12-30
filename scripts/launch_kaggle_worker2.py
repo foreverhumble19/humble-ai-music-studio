@@ -81,7 +81,10 @@ def transform_session_11(source):
         "print(f'Automatic queue mode: poll every {AUTO_POLL_SECONDS}s; exit after {AUTO_IDLE_EXIT_SECONDS}s with no queued jobs.')\n"
         "while True:\n"
     )
-    indented_body = "\n".join(("    " + line) if line else "" for line in body.splitlines())
+    indented_body = "\\n".join(
+        ("    " + line) if line and line_number not in protected_string_lines else line
+        for line_number, line in enumerate(body.splitlines(), start=1)
+    )
     return header + indented_body + "\n"
 
 
