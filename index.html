@@ -727,7 +727,7 @@ $("cloud-songs").addEventListener("click",async e=>{
 $("cloud-songs").addEventListener("change",e=>{const select=e.target.closest("[data-song-playlist]");if(!select)return;const id=String(select.dataset.songPlaylist);if(select.value)libraryPrefs.playlists[id]=select.value;else delete libraryPrefs.playlists[id];saveLibraryPrefs();renderCloudLibrary();});
 $("create-playlist").addEventListener("click",()=>{const name=prompt("Name your playlist:");if(!name||!name.trim())return;const clean=name.trim().slice(0,40);if(!libraryPrefs.playlistNames.includes(clean))libraryPrefs.playlistNames.push(clean);saveLibraryPrefs();populateLibraryFilters();$("playlist-filter").value=clean;renderCloudLibrary();});
 
-async async function refreshQueuePositions(){
+async function refreshQueuePositions(){
  const pending=state.projects.filter(p=>p.queueJobId&&p.queueAccessToken&&p.lyricsApproved===true&&!["generated","failed"].includes(p.queueStatus));
  if(!pending.length)return;
  await Promise.all(pending.map(async p=>{
