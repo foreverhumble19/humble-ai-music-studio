@@ -36,9 +36,9 @@ def transform_session_11(source):
     import tokenize
     lines = body.splitlines()
     protected_string_lines = set()
-    for token in tokenize.generate_tokens(io.StringIO(body).readline):
+    for token in tokenize.generate_tokens(io.StringIO("if True:\\n" + body).readline):
         if token.type == tokenize.STRING and token.end[0] > token.start[0]:
-            protected_string_lines.update(range(token.start[0] + 1, token.end[0]))
+            protected_string_lines.update(range(token.start[0], token.end[0] - 1))
     dedented = []
     for line_number, line in enumerate(lines, start=1):
         if line_number not in protected_string_lines and line:
