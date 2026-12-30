@@ -289,7 +289,7 @@ const SESSION_KEY="nova-session-v1";
 let novaSession=null;
 try{novaSession=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{novaSession=null;}
 function sessionHeaders(extra={}){return novaSession?.token?{...extra,Authorization:"Bearer "+novaSession.token}:extra;}
-function clearNovaSession(){novaSession=null;localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;}
+function clearNovaSession(){novaSession=null;novaIsAdmin=false;setAdminNav();localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;}
 async function handleGoogleCredential(result){
  const status=$("account-status");status.textContent="Signing in…";
  try{
@@ -300,7 +300,9 @@ async function handleGoogleCredential(result){
   localStorage.setItem(SESSION_KEY,JSON.stringify(novaSession));
   status.textContent="Signed in as "+(data.user?.email||"your Google account");
   $("signout").hidden=false;$("google-signin").hidden=true;
-  await refreshCloudLibrary();
+  const profile=await fetch(QUEUE_API+"/api/me",{headers:sessionHeaders(),cache:"no-store"}).then(r=>r.json());
+  novaIsAdmin=profile.is_admin===true;setAdminNav();
+  await refreshNotifications();await refreshCloudLibrary();
  }catch(error){status.textContent=error.message||"Sign-in failed. Please try again.";}
 }
 function renderGoogleSignIn(){
@@ -319,6 +321,7 @@ async function restoreNovaSession(){
   const data=await res.json();
   $("account-status").textContent="Signed in as "+(data.user?.email||novaSession.user?.email||"your Google account");
   $("signout").hidden=false;$("google-signin").hidden=true;
+  novaIsAdmin=data.is_admin===true;setAdminNav();refreshNotifications();
  }catch{clearNovaSession();}
 }
 let state={projects:[],activity:[],activeReviewId:null,settings:{genre:"K-pop",vocal:"Male",duration:"Standard",mood:"Powerful",bpm:120,language:"English",employees:{alex:true,mia:true,leo:true,sofia:true}}};
