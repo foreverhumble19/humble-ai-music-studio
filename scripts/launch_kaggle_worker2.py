@@ -29,10 +29,25 @@ def transform_session_11(source):
         "    print(\"SESSION 11 SKIPPED — set RUN_ONE_LIVE_QUEUE_JOB = True to process one approved website song.\")\n"
         "else:\n"
     )
-    if old_gate not in source:
-        raise RuntimeError("Could not find the expected Session 11 manual safety switch; refusing to modify an unexpected notebook.")
+    # Kaggle's API may serialize notebook cell text with different line endings or
+    # harmless spacing. Normalize first, then locate the manual opt-in gate by its
+    # executable structure rather than requiring a byte-for-byte comment match.
+    source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+    gate_pattern = re.compile(
+        r'(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False[ \\t]*\\n'
+        r'[ \\t]*\\n'
+        r'if not RUN_ONE_LIVE_QUEUE_JOB:[ \\t]*\\n'
+        r'[ \\t]+print\\([^\\n]*\\)[ \\t]*\\n'
+        r'else:[ \\t]*\\n'
+    )
+    gate_match = gate_pattern.search(source)
+    if not gate_match:
+        raise RuntimeError(
+            "Could not safely identify the Session 11 manual safety switch. "
+            "The Kaggle notebook was not modified or pushed."
+        )
 
-    body = source.split(old_gate, 1)[1]
+    body = source[gate_match.end():]
     import io
     import tokenize
     lines = body.splitlines()
@@ -105,7 +120,8 @@ def main():
             if cell.get("cell_type") == "code":
                 source = cell.get("source", [])
                 source = "".join(source) if isinstance(source, list) else str(source)
-                if "RUN_ONE_LIVE_QUEUE_JOB = False" in source:
+                source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+                if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", source):
                     candidates.append((index, source))
         if len(candidates) != 1:
             raise RuntimeError(f"Expected exactly one manual Session 11 cell in the repository notebook, found {len(candidates)}.")
@@ -140,7 +156,8 @@ def main():
                 continue
             source = cell.get("source", [])
             source = "".join(source) if isinstance(source, list) else str(source)
-            if "RUN_ONE_LIVE_QUEUE_JOB = False" in source:
+            source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", source):
                 matches.append((index, cell, source))
         if len(matches) != 1:
             raise RuntimeError(f"Expected exactly one manual Session 11 cell, found {len(matches)}.")
