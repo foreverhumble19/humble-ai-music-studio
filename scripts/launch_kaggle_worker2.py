@@ -150,6 +150,30 @@ def main():
         if not notebook_path.is_file() or notebook_path.suffix.lower() != ".ipynb":
             raise RuntimeError("The pulled Kaggle kernel is not the expected notebook.")
         notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
+        if "--diagnose-remote" in sys.argv:
+            code_cells = []
+            for cell_index, candidate in enumerate(notebook.get("cells", [])):
+                if candidate.get("cell_type") != "code":
+                    continue
+                candidate_source = candidate.get("source", [])
+                candidate_source = "".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
+                normalized = candidate_source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+                code_cells.append({
+                    "index": cell_index,
+                    "has_manual_switch_name": "RUN_ONE_LIVE_QUEUE_JOB" in normalized,
+                    "has_exact_manual_switch": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", normalized)),
+                    "has_session_11_heading": "SESSION 11" in normalized,
+                    "first_line": normalized.splitlines()[0][:160] if normalized.splitlines() else "",
+                })
+            print("KAGGLE REMOTE NOTEBOOK DIAGNOSTICS:", json.dumps({
+                "kernel_id": metadata.get("id"),
+                "code_file": metadata.get("code_file"),
+                "cell_count": len(notebook.get("cells", [])),
+                "code_cell_count": len(code_cells),
+                "candidate_cells": code_cells,
+                "action": "diagnose_only_no_notebook_write_no_kaggle_push",
+            }, ensure_ascii=False), flush=True)
+            return
         matches = []
         for index, cell in enumerate(notebook.get("cells", [])):
             if cell.get("cell_type") != "code":
