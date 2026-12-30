@@ -84,6 +84,7 @@ def transform_session_11(source):
         "# This version is launched on demand by GitHub Actions and exits after an idle window.\n"
         f"AUTO_IDLE_EXIT_SECONDS = {IDLE_EXIT_SECONDS}\n"
         f"AUTO_POLL_SECONDS = {POLL_SECONDS}\n"
+        "import time\n"
         "auto_idle_since = None\n"
         "print(f'Automatic queue mode: poll every {AUTO_POLL_SECONDS}s; exit after {AUTO_IDLE_EXIT_SECONDS}s with no queued jobs.')\n"
         "while True:\n"
