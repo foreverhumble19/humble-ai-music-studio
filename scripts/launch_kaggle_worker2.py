@@ -37,7 +37,7 @@ def transform_session_11(source):
     import tokenize
     lines = body.splitlines()
     protected_string_lines = set()
-    for token in tokenize.generate_tokens(io.StringIO("if True:\\n" + body).readline):
+    for token in tokenize.generate_tokens(io.StringIO("if True:\n" + body).readline):
         if token.type == tokenize.STRING and token.end[0] > token.start[0]:
             # Token positions include the synthetic "if True:" line above; convert them back to body-relative lines.
             protected_string_lines.update(range(token.start[0] - 1, token.end[0]))
