@@ -51,23 +51,23 @@ def transform_session_11(source):
     body = "\n".join(dedented)
 
     old_empty = (
-        '    if not job:\\n'
-        '        print("No approved song is waiting. No job was claimed.")\\n'
-        '    else:\\n'
+        '    if not job:\n'
+        '        print("No approved song is waiting. No job was claimed.")\n'
+        '    else:\n'
     )
     new_empty = (
-        '    if not job:\\n'
-        '        if auto_idle_since is None:\\n'
-        '            auto_idle_since = time.monotonic()\\n'
-        '            print("Queue is empty. Waiting briefly for newly approved songs...")\\n'
-        '        idle_for = time.monotonic() - auto_idle_since\\n'
-        '        if idle_for >= AUTO_IDLE_EXIT_SECONDS:\\n'
-        '            print(f"No approved jobs for {int(idle_for)} seconds. Kaggle Worker #2 is exiting to avoid idle GPU usage.")\\n'
-        '            break\\n'
-        '        time.sleep(AUTO_POLL_SECONDS)\\n'
-        '        continue\\n'
-        '    else:\\n'
-        '        auto_idle_since = None\\n'
+        '    if not job:\n'
+        '        if auto_idle_since is None:\n'
+        '            auto_idle_since = time.monotonic()\n'
+        '            print("Queue is empty. Waiting briefly for newly approved songs...")\n'
+        '        idle_for = time.monotonic() - auto_idle_since\n'
+        '        if idle_for >= AUTO_IDLE_EXIT_SECONDS:\n'
+        '            print(f"No approved jobs for {int(idle_for)} seconds. Kaggle Worker #2 is exiting to avoid idle GPU usage.")\n'
+        '            break\n'
+        '        time.sleep(AUTO_POLL_SECONDS)\n'
+        '        continue\n'
+        '    else:\n'
+        '        auto_idle_since = None\n'
     )
     if old_empty not in body:
         raise RuntimeError("Could not find the expected empty-queue branch in Session 11; refusing automatic rewrite.")
@@ -82,7 +82,7 @@ def transform_session_11(source):
         "print(f'Automatic queue mode: poll every {AUTO_POLL_SECONDS}s; exit after {AUTO_IDLE_EXIT_SECONDS}s with no queued jobs.')\n"
         "while True:\n"
     )
-    indented_body = "\\n".join(
+    indented_body = "\n".join(
         ("    " + line) if line and line_number not in protected_string_lines else line
         for line_number, line in enumerate(body.splitlines(), start=1)
     )
