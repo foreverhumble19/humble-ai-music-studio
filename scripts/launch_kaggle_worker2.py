@@ -32,10 +32,21 @@ def transform_session_11(source):
         raise RuntimeError("Could not find the expected Session 11 manual safety switch; refusing to modify an unexpected notebook.")
 
     body = source.split(old_gate, 1)[1]
+    import io
+    import tokenize
     lines = body.splitlines()
-    if any(line and not line.startswith("    ") for line in lines):
-        raise RuntimeError("Session 11 indentation differs from the verified manual notebook; refusing automatic rewrite.")
-    body = "\n".join(line[4:] if line.startswith("    ") else line for line in lines)
+    protected_string_lines = set()
+    for token in tokenize.generate_tokens(io.StringIO(body).readline):
+        if token.type == tokenize.STRING and token.end[0] > token.start[0]:
+            protected_string_lines.update(range(token.start[0] + 1, token.end[0]))
+    dedented = []
+    for line_number, line in enumerate(lines, start=1):
+        if line_number not in protected_string_lines and line:
+            if not line.startswith("    "):
+                raise RuntimeError("Session 11 indentation differs from the verified manual notebook; refusing automatic rewrite.")
+            line = line[4:]
+        dedented.append(line)
+    body = "\n".join(dedented)
 
     old_empty = (
         '    if not job:\\n'
