@@ -124,13 +124,26 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 .account-area #signout{padding:8px 13px;white-space:nowrap}
 @media(max-width:900px){header{flex-wrap:wrap}.account-area{margin-left:auto}}
 @media(max-width:700px){.account-area{width:100%;justify-content:flex-end;padding-top:8px;border-top:1px solid #1b342a}.account-area #account-status{max-width:min(100%,220px)}}
+
+#notification-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:20px;background:var(--green);color:#04100c;font-size:11px;font-weight:800}
+#announcement-banner .notice{border:1px solid var(--line);border-radius:12px;padding:12px 15px;margin:10px 0;background:#0b3022}
+#announcement-banner .notice.maintenance,#notification-list .notice.maintenance{border-color:#b88735;background:#35270f}
+#announcement-banner .notice.warning,#notification-list .notice.warning{border-color:#b88735}
+.notice-title{font-weight:700;color:var(--green);margin-bottom:4px}
+#notification-list .notice{list-style:none;border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0;background:#061a12}
+#notification-list .notice.unread{border-left:4px solid var(--green)}
+#notification-list .notice p{margin:6px 0}
+#announcement-form{display:grid;gap:12px;max-width:850px}
+#announcement-form label{display:grid;gap:6px;color:var(--muted)}
+#announcement-form input,#announcement-form textarea,#announcement-form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--white)}
+#admin-announcements .notice{list-style:none;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
   <div class="brand"><div class="logo">♫</div><div><h1>Nova <span>Music Studio</span></h1><div class="sub">CREATE • PRODUCE • INSPIRE</div></div></div>
-  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#discover" data-page="discover">Discover</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a></nav>
+  <nav id="nav"><a href="#home" data-page="home">Home</a><a href="#discover" data-page="discover">Discover</a><a href="#studio" data-page="studio">Create Music</a><a href="#approval" data-page="approval">Lyrics Approval</a><a href="#library" data-page="library">My Music</a><a href="#settings" data-page="settings">Settings</a><a href="#notifications" data-page="notifications">Notifications <span id="notification-count" hidden></span></a></nav>
   <div class="account-area"><div id="google-signin"></div><span id="account-status" class="muted">Sign in to save your music</span><button class="btn" id="signout" type="button" hidden>Sign out</button></div>
 </header>
 <section class="panel worker-strip page" data-pages="home" id="gpu-worker">
@@ -155,6 +168,24 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
  <input id="discover-search" type="search" placeholder="Search public songs or creators…" aria-label="Search public songs">
  <p class="muted" id="discover-status" style="font-size:12px">Loading public music…</p>
  <ul class="songs" id="discover-songs"><li class="empty">Loading public music…</li></ul>
+</section>
+
+<section class="panel page" data-pages="notifications" id="notifications-page" hidden>
+ <div class="row" style="justify-content:space-between;align-items:center"><div><div class="section-kicker">YOUR UPDATES</div><h2>Notifications & Announcements</h2></div><button class="btn" id="refresh-notifications" type="button">↻ Refresh</button></div>
+ <p class="muted">Studio updates, maintenance notices and announcements from Nova.</p>
+ <div id="announcement-banner"></div>
+ <ul class="songs" id="notification-list"><li class="empty">Sign in to view your notifications.</li></ul>
+</section>
+<section class="panel page" data-pages="admin" id="admin-page" hidden>
+ <div class="section-kicker">OWNER CONTROLS</div><h2>Nova Admin Dashboard</h2>
+ <p class="muted">Publish announcements and maintenance notices for Nova users.</p>
+ <form id="announcement-form" class="form-grid">
+  <label>Announcement title<input id="announcement-title" maxlength="100" required placeholder="e.g. New feature available"></label>
+  <label>Type<select id="announcement-type"><option value="info">Information</option><option value="success">Update / New feature</option><option value="warning">Important notice</option><option value="maintenance">Maintenance</option></select></label>
+  <label style="grid-column:1/-1">Message<textarea id="announcement-message" maxlength="2000" rows="4" required placeholder="Write an update for Nova users…"></textarea></label>
+  <button class="primary" type="submit">Publish announcement</button><span id="announcement-status" class="muted" role="status"></span>
+ </form>
+ <h3 style="margin-top:24px">Published announcements</h3><ul class="songs" id="admin-announcements"><li class="empty">Loading announcements…</li></ul>
 </section>
 <section id="team" class="team">
   <article class="panel employee" id="employee-alex"><div class="avatar"><img src="img/alex.webp" alt="Alex - Music Director" loading="eager"></div><h3>Alex</h3><div class="role">Music Director</div><div class="work" id="alex-status">Waiting for a song idea</div></article>
@@ -739,7 +770,43 @@ $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
 restoreNovaSession().finally(()=>refreshCloudLibrary());
-function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","discover","studio","approval","library","settings"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";if(current==="discover")refreshDiscover();document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
+
+let novaIsAdmin=false;
+function setAdminNav(){
+ let link=document.getElementById("admin-nav");
+ if(novaIsAdmin&&!link){link=document.createElement("a");link.id="admin-nav";link.href="#admin";link.dataset.page="admin";link.textContent="Admin";document.getElementById("nav").appendChild(link);}
+ if(!novaIsAdmin&&link)link.remove();
+}
+async function refreshNotifications(){
+ const list=$("notification-list"),count=$("notification-count"),banner=$("announcement-banner");
+ try{
+  const res=await fetch(QUEUE_API+(novaSession?.token?"/api/me/notifications":"/api/announcements"),{headers:sessionHeaders(),cache:"no-store"});
+  const data=await res.json();if(!res.ok)throw new Error(data.error||"Could not load announcements.");
+  const items=data.notifications||data.announcements||[];
+  const unread=Number(data.unread||0);count.textContent=unread>99?"99+":String(unread);count.hidden=!unread;
+  banner.innerHTML=items.slice(0,2).map(n=>'<div class="notice '+escapeHTML(n.type||"info")+'"><div class="notice-title">'+escapeHTML(n.title)+'</div><div>'+escapeHTML(n.message)+'</div></div>').join("");
+  if(!items.length){list.innerHTML='<li class="empty">No announcements yet.</li>';return;}
+  list.innerHTML=items.map(n=>'<li class="notice '+escapeHTML(n.type||"info")+' '+(!n.is_read&&novaSession?'unread':'')+'"><div class="row" style="justify-content:space-between"><strong>'+escapeHTML(n.title)+'</strong><small class="muted">'+escapeHTML(new Date(n.created_at).toLocaleString())+'</small></div><p>'+escapeHTML(n.message)+'</p><small class="muted">'+escapeHTML(n.type||"info")+(n.is_read?' · Read':(novaSession?' · New':''))+'</small></li>').join("");
+  if(novaSession){const ids=items.filter(n=>!n.is_read).map(n=>n.id);if(ids.length){await fetch(QUEUE_API+"/api/me/notifications/read",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({ids})});}}
+ }catch(e){list.innerHTML='<li class="empty">'+escapeHTML(e.message||"Could not load notifications.")+'</li>';}
+}
+async function loadAdminAnnouncements(){
+ const list=$("admin-announcements");if(!list)return;
+ try{const r=await fetch(QUEUE_API+"/api/admin/announcements",{headers:sessionHeaders(),cache:"no-store"});const d=await r.json();if(!r.ok)throw new Error(d.error||"Admin access denied.");
+ const rows=d.announcements||[];list.innerHTML=rows.length?rows.map(n=>'<li class="notice"><div class="row" style="justify-content:space-between"><strong>'+escapeHTML(n.title)+'</strong><button class="btn" data-delete-announcement="'+escapeHTML(n.id)+'" type="button">Remove</button></div><p>'+escapeHTML(n.message)+'</p><small class="muted">'+escapeHTML(n.type)+' · '+(n.active?'Active':'Archived')+'</small></li>').join(""):'<li class="empty">No announcements published yet.</li>';
+ }catch(e){list.innerHTML='<li class="empty">'+escapeHTML(e.message)+'</li>';}
+}
+$("refresh-notifications")?.addEventListener("click",refreshNotifications);
+$("announcement-form")?.addEventListener("submit",async e=>{
+ e.preventDefault();const status=$("announcement-status"),button=e.submitter;button.disabled=true;status.textContent="Publishing…";
+ try{const r=await fetch(QUEUE_API+"/api/admin/announcements",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({title:$("announcement-title").value,message:$("announcement-message").value,type:$("announcement-type").value})});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not publish announcement.");$("announcement-title").value="";$("announcement-message").value="";status.textContent="Announcement published.";await loadAdminAnnouncements();await refreshNotifications();}
+ catch(err){status.textContent=err.message||"Publishing failed.";}finally{button.disabled=false;}
+});
+$("admin-announcements")?.addEventListener("click",async e=>{
+ const b=e.target.closest("[data-delete-announcement]");if(!b)return;if(!confirm("Remove this announcement from Nova users?"))return;
+ b.disabled=true;try{const r=await fetch(QUEUE_API+"/api/admin/announcements/"+encodeURIComponent(b.dataset.deleteAnnouncement),{method:"DELETE",headers:sessionHeaders()});const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not remove announcement.");await loadAdminAnnouncements();await refreshNotifications();}catch(err){alert(err.message);}
+});
+function showPage(){const page=location.hash.replace("#","")||"home";const valid=["home","discover","studio","approval","library","settings","notifications","admin"];const current=valid.includes(page)?page:"home";document.querySelectorAll(".page").forEach(section=>{section.hidden=!section.dataset.pages.split(" ").includes(current);});$("team").hidden=current!=="home";if(current==="discover")refreshDiscover();if(current==="notifications")refreshNotifications();if(current==="admin")loadAdminAnnouncements();document.querySelectorAll("#nav a").forEach(a=>a.classList.toggle("active",a.dataset.page===current));}
 window.addEventListener("hashchange",showPage);
 document.querySelectorAll(".avatar img").forEach(img=>img.addEventListener("error",()=>console.error("Employee image failed to load:",img.src)));
 applyStudioSettings();updateLyricsFields();render();showPage();refreshDiscover();
