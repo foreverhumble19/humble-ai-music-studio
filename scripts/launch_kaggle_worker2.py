@@ -96,7 +96,7 @@ def main():
         metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
         if metadata.get("id") != KERNEL_ID:
             raise RuntimeError(f"Pulled unexpected Kaggle kernel: {metadata.get('id')!r}")
-        if not metadata.get("enable_gpu"):
+        if str(metadata.get("enable_gpu", "false")).strip().lower() not in ("true", "1"):
             raise RuntimeError("The existing Kaggle kernel metadata does not have GPU enabled.")
         if "jihangaming/nova-ace-step-models" not in metadata.get("dataset_sources", []):
             raise RuntimeError("The private Nova ACE-Step model dataset is not attached to this Kaggle kernel.")
