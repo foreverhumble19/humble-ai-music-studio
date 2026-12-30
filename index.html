@@ -747,7 +747,7 @@ async function refreshQueuePositions(){
  renderProjects();
 }
 setInterval(refreshQueuePositions,15000);
-function refreshWorkerStatus(){
+async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
  status.textContent="Checking music creation status…";
