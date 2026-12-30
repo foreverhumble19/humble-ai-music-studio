@@ -773,6 +773,7 @@ $("refresh-worker").addEventListener("click",refreshWorkerStatus);
 refreshWorkerStatus();
 setInterval(refreshWorkerStatus,20000);
 restoreNovaSession().finally(()=>refreshCloudLibrary());
+setInterval(()=>{if(novaSession?.token)refreshNotifications();},60000);
 
 let novaIsAdmin=false;
 function setAdminNav(){
@@ -790,7 +791,7 @@ async function refreshNotifications(){
   banner.innerHTML=items.slice(0,2).map(n=>'<div class="notice '+escapeHTML(n.type||"info")+'"><div class="notice-title">'+escapeHTML(n.title)+'</div><div>'+escapeHTML(n.message)+'</div></div>').join("");
   if(!items.length){list.innerHTML='<li class="empty">No announcements yet.</li>';return;}
   list.innerHTML=items.map(n=>'<li class="notice '+escapeHTML(n.type||"info")+' '+(!n.is_read&&novaSession?'unread':'')+'"><div class="row" style="justify-content:space-between"><strong>'+escapeHTML(n.title)+'</strong><small class="muted">'+escapeHTML(new Date(n.created_at).toLocaleString())+'</small></div><p>'+escapeHTML(n.message)+'</p><small class="muted">'+escapeHTML(n.type||"info")+(n.is_read?' · Read':(novaSession?' · New':''))+'</small></li>').join("");
-  if(novaSession){const ids=items.filter(n=>!n.is_read).map(n=>n.id);if(ids.length){await fetch(QUEUE_API+"/api/me/notifications/read",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({ids})});}}
+  if(novaSession){const ids=items.filter(n=>!n.is_read).map(n=>n.id);if(ids.length){await fetch(QUEUE_API+"/api/me/notifications/read",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({ids})});count.hidden=true;document.querySelectorAll("#notification-list .unread").forEach(el=>el.classList.remove("unread"));}}
  }catch(e){list.innerHTML='<li class="empty">'+escapeHTML(e.message||"Could not load notifications.")+'</li>';}
 }
 async function loadAdminAnnouncements(){
