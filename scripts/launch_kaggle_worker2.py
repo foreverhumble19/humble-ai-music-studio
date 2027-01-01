@@ -293,18 +293,31 @@ def main():
         patch_worker_secrets_cell(notebook)
         attach_private_secrets_dataset(metadata)
 
-        matches = []
+        manual_matches = []
+        automatic_matches = []
         for index, cell in enumerate(notebook.get("cells", [])):
             if cell.get("cell_type") != "code":
                 continue
             source = cell.get("source", [])
             source = "".join(source) if isinstance(source, list) else str(source)
-            source = source.replace("\r\n", "\n").replace("\r", "\n")
-            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", source):
-                matches.append((index, cell, source))
-        if len(matches) != 1:
-            # Diagnostic-only failure: show which notebook Kaggle actually returned
-            # and a safe preview of code-cell headers, without printing credentials.
+            source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", source):
+                manual_matches.append((index, cell, source))
+            if "# SESSION 11 — Automatic Kaggle Worker #2 queue processor." in source:
+                automatic_matches.append((index, cell, source))
+
+        if len(manual_matches) == 1 and len(automatic_matches) == 0:
+            index, cell, source = manual_matches[0]
+            transformed = transform_session_11(source)
+            compile(transformed, f"session_11_cell_{index}", "exec")
+            cell["source"] = transformed.splitlines(keepends=True)
+            cell["execution_count"] = None
+            cell["outputs"] = []
+        elif len(manual_matches) == 0 and len(automatic_matches) == 1:
+            index, cell, transformed = automatic_matches[0]
+            compile(transformed, f"session_11_existing_automatic_{index}", "exec")
+            print("Existing automatic Session 11 detected and validated; reusing it without re-transforming.", flush=True)
+        else:
             code_cells = []
             for cell_index, candidate in enumerate(notebook.get("cells", [])):
                 if candidate.get("cell_type") != "code":
@@ -315,6 +328,8 @@ def main():
                 code_cells.append({
                     "index": cell_index,
                     "has_manual_switch_name": "RUN_ONE_LIVE_QUEUE_JOB" in normalized,
+                    "has_manual_switch_false": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", normalized)),
+                    "has_automatic_session_11": "# SESSION 11 — Automatic Kaggle Worker #2 queue processor." in normalized,
                     "has_session_11_heading": "SESSION 11" in normalized,
                     "first_line": normalized.splitlines()[0][:160] if normalized.splitlines() else "",
                 })
@@ -323,15 +338,15 @@ def main():
                 "code_file": metadata.get("code_file"),
                 "cell_count": len(notebook.get("cells", [])),
                 "code_cell_count": len(code_cells),
+                "manual_session_matches": len(manual_matches),
+                "automatic_session_matches": len(automatic_matches),
                 "candidate_cells": code_cells,
+                "action": "diagnose_only_no_notebook_write_no_kaggle_push",
             }, ensure_ascii=False), flush=True)
-            raise RuntimeError(f"Expected exactly one manual Session 11 cell, found {len(matches)}. No Kaggle push was attempted.")
-        index, cell, source = matches[0]
-        transformed = transform_session_11(source)
-        compile(transformed, f"session_11_cell_{index}", "exec")
-        cell["source"] = transformed.splitlines(keepends=True)
-        cell["execution_count"] = None
-        cell["outputs"] = []
+            raise RuntimeError(
+                "Expected exactly one original manual Session 11 cell or one validated automatic Session 11 cell; "
+                f"found manual={len(manual_matches)}, automatic={len(automatic_matches)}. No Kaggle push was attempted."
+            )
         notebook_path.write_text(json.dumps(notebook, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
         metadata["enable_gpu"] = "true"
         metadata["enable_internet"] = "true"
