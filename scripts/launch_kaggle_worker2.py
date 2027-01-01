@@ -157,11 +157,11 @@ def main():
                     continue
                 candidate_source = candidate.get("source", [])
                 candidate_source = "".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
-                normalized = candidate_source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
+                normalized = candidate_source.replace("\r\n", "\n").replace("\r", "\n")
                 code_cells.append({
                     "index": cell_index,
                     "has_manual_switch_name": "RUN_ONE_LIVE_QUEUE_JOB" in normalized,
-                    "has_exact_manual_switch": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", normalized)),
+                    "has_exact_manual_switch": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", normalized)),
                     "has_session_11_heading": "SESSION 11" in normalized,
                     "first_line": normalized.splitlines()[0][:160] if normalized.splitlines() else "",
                 })
