@@ -19,6 +19,118 @@ def run(command, cwd=None):
     subprocess.run(command, cwd=cwd, check=True)
 
 
+
+
+SECRETS_DATASET_ID = "jihangaming/nova-worker-2-secrets"
+SECRETS_DATASET_MOUNT = pathlib.Path("/kaggle/input/nova-worker-2-secrets")
+SECRETS_FALLBACK_MARKER = "NOVA_WORKER2_PRIVATE_SECRETS_FALLBACK"
+
+
+def patch_worker_secrets_cell(notebook):
+    """Add a private-dataset fallback to the first credential initialization cell."""
+    code_cells = [
+        cell for cell in notebook.get("cells", [])
+        if cell.get("cell_type") == "code"
+    ]
+    if not code_cells:
+        raise RuntimeError("No code cell found for Worker #2 credential initialization.")
+    cell = code_cells[0]
+    source = cell.get("source", [])
+    source = "".join(source) if isinstance(source, list) else str(source)
+    if SECRETS_FALLBACK_MARKER in source:
+        return False
+    if "UserSecretsClient" not in source or "HUMBLE_QUEUE_URL" not in source:
+        raise RuntimeError("Unexpected first code cell; refusing to rewrite credential initialization.")
+
+    replacement = r'''# NOVA_WORKER2_PRIVATE_SECRETS_FALLBACK
+import os, sys, json, time, shutil, subprocess
+from pathlib import Path
+
+SECRET_FILES = {
+    "HUMBLE_QUEUE_URL": "humble_queue_url.txt",
+    "HUMBLE_WORKER_TOKEN": "humble_worker_token.txt",
+    "NOVA_GOOGLE_CLIENT_ID": "nova_google_client_id.txt",
+    "NOVA_GOOGLE_CLIENT_SECRET": "nova_google_client_secret.txt",
+    "NOVA_GOOGLE_REFRESH_TOKEN": "nova_google_refresh_token.txt",
+}
+SECRETS = {}
+secret_client = None
+try:
+    from kaggle_secrets import UserSecretsClient
+    secret_client = UserSecretsClient()
+except Exception as exc:
+    print("Kaggle Secrets API unavailable; trying the attached private credentials dataset.")
+
+for name, filename in SECRET_FILES.items():
+    value = None
+    if secret_client is not None:
+        try:
+            value = secret_client.get_secret(name)
+        except Exception:
+            value = None
+    if not value:
+        secret_path = Path("/kaggle/input/nova-worker-2-secrets") / filename
+        if secret_path.is_file():
+            value = secret_path.read_text(encoding="utf-8").strip()
+    if value:
+        SECRETS[name] = str(value).strip()
+        print(name + ": CONNECTED")
+    else:
+        print(name + ": MISSING")
+
+missing = [name for name in SECRET_FILES if not SECRETS.get(name)]
+if missing:
+    raise RuntimeError(
+        "Worker #2 credentials unavailable. Confirm private dataset "
+        "jihangaming/nova-worker-2-secrets is attached and accessible. "
+        "Missing labels: " + ", ".join(missing)
+    )
+
+QUEUE_URL = SECRETS["HUMBLE_QUEUE_URL"].rstrip("/")
+WORKER_TOKEN = SECRETS["HUMBLE_WORKER_TOKEN"]
+print("\nSESSION 1 COMPLETE — credentials available; values hidden.")
+'''
+    cell["source"] = replacement.splitlines(keepends=True)
+    cell["execution_count"] = None
+    cell["outputs"] = []
+    return True
+
+
+def attach_private_secrets_dataset(metadata):
+    """Attach the user's dedicated private runtime-credentials dataset."""
+    sources = metadata.setdefault("dataset_sources", [])
+    if SECRETS_DATASET_ID not in sources:
+        sources.append(SECRETS_DATASET_ID)
+        return True
+    return False
+
+
+def test_private_secrets_fallback():
+    fixture = {
+        "cells": [{
+            "cell_type": "code",
+            "source": [
+                "from kaggle_secrets import UserSecretsClient\n",
+                "SECRET_NAMES = ['HUMBLE_QUEUE_URL']\n",
+            ],
+            "execution_count": 1,
+            "outputs": [{"output_type": "stream", "text": "old"}],
+        }]
+    }
+    changed = patch_worker_secrets_cell(fixture)
+    source = "".join(fixture["cells"][0]["source"])
+    assert changed and SECRETS_FALLBACK_MARKER in source
+    assert "humble_queue_url.txt" in source
+    assert fixture["cells"][0]["execution_count"] is None
+    assert fixture["cells"][0]["outputs"] == []
+    metadata = {"dataset_sources": ["jihangaming/nova-ace-step-models"]}
+    assert attach_private_secrets_dataset(metadata)
+    assert not attach_private_secrets_dataset(metadata)
+    assert metadata["dataset_sources"].count(SECRETS_DATASET_ID) == 1
+    compile(source, "worker2_secrets_cell", "exec")
+    print("PRIVATE SECRETS FALLBACK TEST PASSED — credential values are not embedded in source.")
+
+
 def transform_session_11(source):
     """Turn the existing one-job opt-in cell into a queue-draining loop."""
     old_gate = (
@@ -113,6 +225,7 @@ def transform_session_11(source):
 
 def main():
     if "--test-local" in sys.argv:
+        test_private_secrets_fallback()
         local_notebook = pathlib.Path(__file__).resolve().parent.parent / "kaggle" / "Nova_Worker_2_Kaggle.ipynb"
         notebook = json.loads(local_notebook.read_text(encoding="utf-8"))
         candidates = []
@@ -174,6 +287,12 @@ def main():
                 "action": "diagnose_only_no_notebook_write_no_kaggle_push",
             }, ensure_ascii=False), flush=True)
             return
+
+        # The API-triggered Kaggle run may not receive editor-attached User Secrets.
+        # Attach the private credentials dataset and add a secure file fallback.
+        patch_worker_secrets_cell(notebook)
+        attach_private_secrets_dataset(metadata)
+
         matches = []
         for index, cell in enumerate(notebook.get("cells", [])):
             if cell.get("cell_type") != "code":
@@ -223,7 +342,8 @@ def main():
         check = json.loads(notebook_path.read_text(encoding="utf-8"))
         checked_source = "".join(check["cells"][index]["source"])
         compile(checked_source, "session_11_automatic", "exec")
-        print("Notebook preflight passed: one live queue cell transformed; private model dataset retained; GPU T4 x2 requested.", flush=True)
+        metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print("Notebook preflight passed: queue cell transformed; private model and credentials datasets attached; credential values excluded; GPU T4 x2 requested.", flush=True)
         run(["kaggle", "kernels", "push", "-p", str(folder), "--accelerator", "NvidiaTeslaT4", "--timeout", str(RUN_TIMEOUT_SECONDS)])
         print("Kaggle Worker #2 launch request submitted.", flush=True)
 
