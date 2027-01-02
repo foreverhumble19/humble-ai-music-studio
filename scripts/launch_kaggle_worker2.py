@@ -191,6 +191,7 @@ def transform_session_11(source):
         '        if idle_for >= AUTO_IDLE_EXIT_SECONDS:\n'
         '            print(f"No approved jobs for {int(idle_for)} seconds. Kaggle Worker #2 is exiting to avoid idle GPU usage.")\n'
         '            break\n'
+        '        worker2_status("online", "Kaggle Worker #2 is ready and waiting.")\n'
         '        time.sleep(AUTO_POLL_SECONDS)\n'
         '        continue\n'
         '    else:\n'
