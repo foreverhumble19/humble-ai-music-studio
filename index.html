@@ -366,7 +366,7 @@ const SESSION_KEY="nova-session-v1";
 let novaSession=null;
 try{novaSession=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{novaSession=null;}
 function sessionHeaders(extra={}){return novaSession?.token?{...extra,Authorization:"Bearer "+novaSession.token}:extra;}
-function clearNovaSession(){novaSession=null;novaIsAdmin=false;setAdminNav();localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;if($("generation-server")){$("generation-server").disabled=true;$("server-save-status").textContent="Sign in to choose your server.";} }
+function clearNovaSession(){novaSession=null;novaIsAdmin=false;setAdminNav();localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;if($("generation-server")){$("generation-server").disabled=true;$("server-save-status").textContent="Sign in to choose your server.";}if($("generation-server-choice")){$("generation-server-choice").disabled=true;$("create-start-premium").hidden=true;$("create-server-note").textContent="Sign in to choose a server.";} }
 async function handleGoogleCredential(result){
  const status=$("account-status");status.textContent="Signing in…";
  try{
@@ -818,7 +818,7 @@ setInterval(refreshQueuePositions,15000);
 async function refreshGenerationServer(){
  const select=$("generation-server"),note=$("server-save-status"),startButton=$("start-on-demand");
  if(!select)return;
- if(!novaSession?.token){select.disabled=true;if(startButton)startButton.hidden=true;note.textContent="Sign in to choose a creation mode.";return;}
+ if(!novaSession?.token){select.disabled=true;if(startButton)startButton.hidden=true;const createSelect=$("generation-server-choice"),createStart=$("create-start-premium"),createNote=$("create-server-note");if(createSelect)createSelect.disabled=true;if(createStart)createStart.hidden=true;if(createNote)createNote.textContent="Sign in to choose a server.";note.textContent="Sign in to choose a creation mode.";return;}
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{headers:sessionHeaders(),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your creation mode.");
