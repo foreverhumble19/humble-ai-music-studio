@@ -298,7 +298,7 @@ async function handle(request,env) {
     if(preference?.generation_server!=="kaggle")return response({error:"Select On-Demand Server before starting it."},409,headers);
     if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Automatic start is not configured yet. Add the GitHub Actions token to the queue Worker secrets first."},503,headers);
     const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-worker-2-on-demand.yml/dispatches",{
-      method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
+      method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Nova-Music-Studio-Worker"},
       body:JSON.stringify({ref:"main",inputs:{mode:"launch"}})
     });
     if(!dispatch.ok){const detail=(await dispatch.text().catch(()=> "")).slice(0,500);return response({error:"GitHub could not start the on-demand server. "+(detail||("HTTP "+dispatch.status))},502,headers);}
