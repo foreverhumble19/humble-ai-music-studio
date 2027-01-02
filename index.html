@@ -863,7 +863,7 @@ async function refreshWorkerStatus(){
   const labels={online:"Ready to create",busy:"Creating your song",starting:"Starting up…",offline:"Offline",error:"Something needs attention"};
   status.textContent=mode+": "+(labels[data.state]||"Status unknown");
   status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
-  detail.textContent=data.detail||(data.state==="busy"?"Your song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.");
+  detail.textContent=data.state==="busy"?"A song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="starting"?"Starting the on-demand server. Please wait.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.";
  }catch(error){
   workerSnapshot={state:"offline",detail:"Could not reach worker"};renderEmployees();
   status.textContent="Status unavailable";status.style.color="var(--red)";
