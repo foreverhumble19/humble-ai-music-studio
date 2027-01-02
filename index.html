@@ -840,13 +840,13 @@ $("generation-server").addEventListener("change",async()=>{
 $("start-on-demand").addEventListener("click",async()=>{
  const button=$("start-on-demand"),note=$("server-save-status");
  if(!novaSession?.token){note.textContent="Please sign in first.";return;}
- button.disabled=true;button.textContent="Starting…";note.textContent="Sending the launch request…";
+ button.disabled=true;button.textContent="Starting…";note.textContent="Starting your Premium Server. This may take a few minutes…";
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the Premium Server.");
-  note.textContent=d.message||"Launch request sent. Waiting for the server to connect.";
+  note.textContent=d.message||"Your Premium Server is starting. This may take a few minutes.";
   await refreshWorkerStatus();
- }catch(e){note.textContent=e.message||"Automatic start failed.";}
+ }catch(e){note.textContent=e.message||"We couldn’t start your Premium Server. Please try again.";}
  finally{button.disabled=false;button.textContent="Start Premium Server";}
 });
 async function refreshWorkerStatus(){
@@ -863,9 +863,9 @@ async function refreshWorkerStatus(){
   const labels={online:"Ready to create",busy:"Creating your song",starting:"Starting up…",offline:"Offline",error:"Something needs attention"};
   status.textContent=mode+": "+(labels[data.state]||"Status unknown");
   status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
-  detail.textContent=data.state==="busy"?"A song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="starting"?"Starting the Premium Server. Please wait.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.";
+  detail.textContent=data.state==="busy"?"Your song is being made. This may take a little while.":data.state==="online"?"Your music studio is ready.":data.state==="starting"?"Your Premium Server is starting. This may take a few minutes.":data.state==="offline"?(server==="kaggle"?"Your Premium Server is not running yet. Press Start Premium Server to turn it on.":"Your Default Server is not connected right now."):"We’re checking your music studio.";
  }catch(error){
-  workerSnapshot={state:"offline",detail:"Could not reach worker"};renderEmployees();
+  workerSnapshot={state:"offline",detail:"Could not connect to the music studio"};renderEmployees();
   status.textContent="Status unavailable";status.style.color="var(--red)";
   detail.textContent="We couldn’t check this mode right now. Please try again shortly.";
  }
