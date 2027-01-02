@@ -45,12 +45,12 @@ async function sessionUser(request, env) {
 }
 async function ensureServerRoutingSchema(env) {
   await env.DB.batch([
-    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_user_preferences (google_sub TEXT PRIMARY KEY, generation_server TEXT NOT NULL DEFAULT 'kaggle', updated_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_user_preferences (google_sub TEXT PRIMARY KEY, generation_server TEXT NOT NULL DEFAULT 'colab', updated_at TEXT NOT NULL)"),
     env.DB.prepare("CREATE TABLE IF NOT EXISTS worker_server_status (server TEXT PRIMARY KEY, state TEXT NOT NULL, detail TEXT, worker_id TEXT, updated_at TEXT NOT NULL)")
   ]);
   try { await env.DB.prepare("ALTER TABLE jobs ADD COLUMN target_server TEXT").run(); }
   catch (e) { if (!String(e).toLowerCase().includes("duplicate column")) throw e; }
-  await env.DB.prepare("UPDATE jobs SET target_server='kaggle' WHERE target_server IS NULL OR target_server=''").run();
+  await env.DB.prepare("UPDATE jobs SET target_server='colab' WHERE target_server IS NULL OR target_server=''").run();
 }
 async function ensureNovaAuthTables(env) {
   await env.DB.batch([
@@ -288,8 +288,25 @@ async function handle(request,env) {
       return response({ok:true,server,message:"Your generation server preference has been saved. It applies to new song requests."},200,headers);
     }
     const row=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
-    return response({server:row?.generation_server||"kaggle"},200,headers);
+    return response({server:row?.generation_server||"colab"},200,headers);
   }
+  if(path==="/api/me/generation-server/start" && request.method==="POST") {
+    const user=await sessionUser(request,env);
+    if(!user)return response({error:"Please sign in before starting the on-demand server."},401,headers);
+    await ensureServerRoutingSchema(env);
+    const preference=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
+    if(preference?.generation_server!=="kaggle")return response({error:"Select On-Demand Server before starting it."},409,headers);
+    if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Automatic start is not configured yet. Add the GitHub Actions token to the queue Worker secrets first."},503,headers);
+    const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-autostart.yml/dispatches",{
+      method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
+      body:JSON.stringify({ref:"main",inputs:{reason:"Started from Nova Music Studio"}})
+    });
+    if(!dispatch.ok){const detail=(await dispatch.text().catch(()=> "")).slice(0,500);return response({error:"GitHub could not start the on-demand server. "+(detail||("HTTP "+dispatch.status))},502,headers);}
+    const now=new Date().toISOString();
+    await env.DB.prepare("INSERT INTO worker_server_status (server,state,detail,worker_id,updated_at) VALUES ('kaggle','starting','Automatic launch requested. Waiting for the notebook to connect.','nova-kaggle-worker-2',?) ON CONFLICT(server) DO UPDATE SET state='starting',detail=excluded.detail,worker_id=excluded.worker_id,updated_at=excluded.updated_at").bind(now).run();
+    return response({ok:true,state:"starting",message:"On-Demand Server launch requested. It will show Ready when the notebook connects."},202,headers);
+  }
+
   if(path==="/api/me" && request.method==="GET") {
     const user=await sessionUser(request,env);
     if(!user) return response({error:"Please sign in again."},401,headers);
@@ -453,7 +470,7 @@ async function handle(request,env) {
 
   if(path==="/api/worker/status" && request.method==="GET") {
     await ensureServerRoutingSchema(env);
-    const server=String(url.searchParams.get("server")||"kaggle").toLowerCase();
+    const server=String(url.searchParams.get("server")||"colab").toLowerCase();
     if(!["colab","kaggle"].includes(server))return response({error:"Unknown generation server."},400,headers);
     const row=await env.DB.prepare("SELECT server,state,detail,worker_id,updated_at FROM worker_server_status WHERE server=?").bind(server).first();
     if(!row)return response({server,state:"offline",detail:server==="colab"?"Colab has not connected yet.":"Kaggle has not connected yet."},200,headers);
@@ -489,10 +506,10 @@ async function handle(request,env) {
       if((count?.n||0)>=5) return response({error:"Daily request limit reached for this internet connection (5 songs per 24 hours). Sign in to use your personal account limit."},429,headers);
     }
     await ensureServerRoutingSchema(env);
-    let targetServer="kaggle";
+    let targetServer="colab";
     if(signedInUser) {
       const pref=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(signedInUser.google_sub).first();
-      targetServer=pref?.generation_server==="colab"?"colab":"kaggle";
+      targetServer=pref?.generation_server==="kaggle"?"kaggle":"colab";
     }
     const id=crypto.randomUUID(), token=randomToken(), tokenHash=await sha256(token);
     const now=new Date().toISOString();
