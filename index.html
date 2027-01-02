@@ -219,9 +219,10 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <h2>♫ Music Creation Status</h2>
 <p class="muted">See when your songs are ready to create.</p>
 <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
-<label for="generation-server" style="font-weight:700">My generation server</label>
-<select id="generation-server" disabled style="min-width:190px"><option value="kaggle">Kaggle Worker #2</option><option value="colab">Google Colab Worker #1</option></select>
-<span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose your server.</span>
+<label for="generation-server" style="font-weight:700">Creation mode</label>
+<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle">On-Demand Server</option></select>
+<button class="btn" id="start-on-demand" type="button" hidden>Start On-Demand Server</button>
+<span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose a creation mode.</span>
 </div>
 <div class="review-status" id="worker-status"><strong>Checking music status…</strong></div>
 <p class="muted" id="worker-detail" style="font-size:12px">Live music creation status</p>
@@ -813,45 +814,60 @@ async function refreshQueuePositions(){
 }
 setInterval(refreshQueuePositions,15000);
 async function refreshGenerationServer(){
- const select=$("generation-server"),note=$("server-save-status");
+ const select=$("generation-server"),note=$("server-save-status"),startButton=$("start-on-demand");
  if(!select)return;
- if(!novaSession?.token){select.disabled=true;note.textContent="Sign in to choose your server.";return;}
+ if(!novaSession?.token){select.disabled=true;if(startButton)startButton.hidden=true;note.textContent="Sign in to choose a creation mode.";return;}
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{headers:sessionHeaders(),cache:"no-store"});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your server preference.");
-  select.value=d.server==="colab"?"colab":"kaggle";select.dataset.savedValue=select.value;select.disabled=false;note.textContent="New songs will use this server.";
- }catch(e){note.textContent=e.message||"Server preference unavailable.";}
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your creation mode.");
+  select.value=d.server==="kaggle"?"kaggle":"colab";select.dataset.savedValue=select.value;select.disabled=false;
+  if(startButton)startButton.hidden=select.value!=="kaggle";
+  note.textContent="New songs will use the selected mode.";
+ }catch(e){note.textContent=e.message||"Creation mode unavailable.";}
 }
 $("generation-server").addEventListener("change",async()=>{
- const select=$("generation-server"),note=$("server-save-status"),previous=select.dataset.savedValue||"kaggle";
+ const select=$("generation-server"),note=$("server-save-status"),startButton=$("start-on-demand"),previous=select.dataset.savedValue||"colab";
  if(!novaSession?.token){select.disabled=true;note.textContent="Please sign in first.";return;}
- select.disabled=true;note.textContent="Saving server preference…";
+ select.disabled=true;note.textContent="Saving creation mode…";
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:select.value})});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save server preference.");
-  select.dataset.savedValue=d.server;note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Google Colab":"Kaggle")+".";
- }catch(e){select.value=previous;note.textContent=e.message||"Could not save server preference.";}
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save creation mode.");
+  select.dataset.savedValue=d.server;if(startButton)startButton.hidden=d.server!=="kaggle";
+  note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Default Server":"On-Demand Server")+".";
+ }catch(e){select.value=previous;note.textContent=e.message||"Could not save creation mode.";}
  finally{select.disabled=false;refreshWorkerStatus();}
+});
+$("start-on-demand").addEventListener("click",async()=>{
+ const button=$("start-on-demand"),note=$("server-save-status");
+ if(!novaSession?.token){note.textContent="Please sign in first.";return;}
+ button.disabled=true;button.textContent="Starting…";note.textContent="Sending the launch request…";
+ try{
+  const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the on-demand server.");
+  note.textContent=d.message||"Launch request sent. Waiting for the server to connect.";
+  await refreshWorkerStatus();
+ }catch(e){note.textContent=e.message||"Automatic start failed.";}
+ finally{button.disabled=false;button.textContent="Start On-Demand Server";}
 });
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
- const server=$("generation-server")?.value||"kaggle";
- status.textContent="Checking "+(server==="colab"?"Google Colab":"Kaggle")+" status…";
+ const server=$("generation-server")?.value||"colab",mode=server==="colab"?"Default Server":"On-Demand Server";
+ status.textContent="Checking "+mode+" status…";
  try{
   const response=await fetch(QUEUE_API+"/api/worker/status?server="+encodeURIComponent(server)+"&t="+Date.now(),{cache:"no-store"});
   if(!response.ok)throw new Error("Music service is temporarily unavailable.");
   const data=await response.json();
   workerSnapshot={state:data.state||"unknown",detail:data.detail||"",updated_at:data.updated_at||""};
   renderEmployees();
-  const labels={online:"Ready to create",busy:"Creating your song",offline:"Temporarily unavailable",error:"Something needs attention"};
-  status.textContent=(server==="colab"?"Google Colab: ":"Kaggle: ")+(labels[data.state]||"Status unknown");
+  const labels={online:"Ready to create",busy:"Creating your song",starting:"Starting up…",offline:"Offline",error:"Something needs attention"};
+  status.textContent=mode+": "+(labels[data.state]||"Status unknown");
   status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
-  detail.textContent=data.detail||(data.state==="busy"?"Your song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="offline"?"This server is offline. Choose the other server if it is available.":"We’re checking the music service.");
+  detail.textContent=data.detail||(data.state==="busy"?"Your song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.");
  }catch(error){
   workerSnapshot={state:"offline",detail:"Could not reach worker"};renderEmployees();
   status.textContent="Status unavailable";status.style.color="var(--red)";
-  detail.textContent="We couldn’t check this server right now. Please try again shortly.";
+  detail.textContent="We couldn’t check this mode right now. Please try again shortly.";
  }
 }
 $("refresh-worker").addEventListener("click",refreshWorkerStatus);
