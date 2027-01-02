@@ -488,15 +488,19 @@ async function handle(request,env) {
       const count=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE ip_hash=? AND created_at >= datetime('now','-1 day')").bind(ipHash).first();
       if((count?.n||0)>=5) return response({error:"Daily request limit reached for this internet connection (5 songs per 24 hours). Sign in to use your personal account limit."},429,headers);
     }
+    await ensureServerRoutingSchema(env);
+    let targetServer="kaggle";
+    if(signedInUser) {
+      const pref=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(signedInUser.google_sub).first();
+      targetServer=pref?.generation_server==="colab"?"colab":"kaggle";
+    }
     const id=crypto.randomUUID(), token=randomToken(), tokenHash=await sha256(token);
     const now=new Date().toISOString();
-    await env.DB.prepare(`INSERT INTO jobs
-      (id,owner_token_hash,ip_hash,title,idea,genre,mood,vocal,duration,bpm,lyrics,lyrics_language,status,created_at,updated_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+    await env.DB.prepare("INSERT INTO jobs (id,owner_token_hash,ip_hash,title,idea,genre,mood,vocal,duration,bpm,lyrics,lyrics_language,status,created_at,updated_at,target_server) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
       .bind(id,tokenHash,ipHash,title,String(body.idea||"").slice(0,1500),String(body.genre||"Pop").slice(0,80),
         String(body.mood||"Emotional").slice(0,80),String(body.vocal||"Female").slice(0,40),
         normalizeDuration(body.duration),Math.max(50,Math.min(220,Number(body.bpm)||120)),
-        lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now).run();
+        lyrics,String(body.lyrics_language||"English").slice(0,30),"awaiting_approval",now,now,targetServer).run();
     if(signedInUser) {
       await env.DB.prepare("INSERT INTO nova_job_owners (job_id,google_sub,created_at) VALUES (?,?,?)")
         .bind(id,signedInUser.google_sub,now).run();
