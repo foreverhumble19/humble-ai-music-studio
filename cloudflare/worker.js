@@ -598,15 +598,17 @@ async function handle(request,env) {
       return response({ok:true,status:"failed",error},200,headers);
     }
     if(path==="/internal/jobs/next" && request.method==="GET") {
+      await ensureServerRoutingSchema(env);
       for (const sql of ["ALTER TABLE jobs ADD COLUMN worker_id TEXT", "ALTER TABLE jobs ADD COLUMN lease_expires_at TEXT"]) {
         try { await env.DB.prepare(sql).run(); } catch (e) { if (!String(e).toLowerCase().includes("duplicate column")) throw e; }
       }
       const workerId=String(url.searchParams.get("worker_id")||"").trim();
       if(!/^[A-Za-z0-9_-]{8,80}$/.test(workerId)) return response({error:"A valid worker_id is required."},400,headers);
-      const job=await env.DB.prepare("SELECT * FROM jobs WHERE status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now'))) ORDER BY created_at ASC LIMIT 1").first();
+      const workerServer=workerId.toLowerCase().includes("kaggle")?"kaggle":"colab";
+      const job=await env.DB.prepare("SELECT * FROM jobs WHERE target_server=? AND (status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now')))) ORDER BY created_at ASC LIMIT 1").bind(workerServer).first();
       if(!job) return response({job:null},200,headers);
       const now=new Date().toISOString(), lease=new Date(Date.now()+90*60*1000).toISOString();
-      const claim=await env.DB.prepare("UPDATE jobs SET status='processing',worker_id=?,lease_expires_at=?,updated_at=?,started_at=COALESCE(started_at,?) WHERE id=? AND (status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now'))))").bind(workerId,lease,now,now,job.id).run();
+      const claim=await env.DB.prepare("UPDATE jobs SET status='processing',worker_id=?,lease_expires_at=?,updated_at=?,started_at=COALESCE(started_at,?) WHERE id=? AND target_server=? AND (status='approved' OR (status='processing' AND (lease_expires_at IS NULL OR julianday(lease_expires_at)<julianday('now'))))").bind(workerId,lease,now,now,job.id,workerServer).run();
       if(!claim.meta?.changes) return response({job:null},200,headers);
       return response({job:{id:job.id,title:job.title,idea:job.idea,genre:job.genre,mood:job.mood,vocal:job.vocal,duration:job.duration,bpm:job.bpm,lyrics:job.lyrics,lyrics_language:job.lyrics_language}},200,headers);
     }
@@ -637,9 +639,10 @@ async function handle(request,env) {
     }
     if(path==="/internal/worker/status" && request.method==="POST") {
       let body={};try{body=await request.json();}catch{}
-      await env.DB.prepare("INSERT INTO worker_status (id,state,detail,updated_at) VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET state=excluded.state,detail=excluded.detail,updated_at=excluded.updated_at")
-        .bind(String(body.state||"unknown"),String(body.detail||"").slice(0,500),new Date().toISOString()).run();
-      return response({ok:true},200,headers);
+      const workerId=String(body.worker_id||"").trim(),server=workerId.toLowerCase().includes("kaggle")?"kaggle":"colab";
+      const state=String(body.state||"unknown"),detail=String(body.detail||"").slice(0,500),now=new Date().toISOString();
+      await env.DB.prepare("INSERT INTO worker_server_status (server,state,detail,worker_id,updated_at) VALUES (?,?,?,?,?) ON CONFLICT(server) DO UPDATE SET state=excluded.state,detail=excluded.detail,worker_id=excluded.worker_id,updated_at=excluded.updated_at").bind(server,state,detail,workerId,now).run();
+      return response({ok:true,server},200,headers);
     }
   }
   return response({error:"Not found"},404,headers);
