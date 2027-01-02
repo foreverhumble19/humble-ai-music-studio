@@ -22,8 +22,9 @@ def run(command, cwd=None):
 
 
 def refuse_duplicate_kaggle_launch():
-    """Wait for Kaggle cancellation to finish before allowing a new version push."""
-    terminal_statuses = {"COMPLETE", "ERROR", "CANCELLED", "CANCELED", "NEW_SCRIPT"}
+    """Allow a new version only after Kaggle reports a terminal session state."""
+    # Kaggle defines CANCEL_ACKNOWLEDGED as the completed cancellation state.
+    terminal_statuses = {"COMPLETE", "ERROR", "CANCELLED", "CANCELED", "CANCEL_ACKNOWLEDGED", "NEW_SCRIPT"}
     deadline = time.monotonic() + 300
     while True:
         command = ["kaggle", "kernels", "status", KERNEL_ID]
@@ -40,16 +41,16 @@ def refuse_duplicate_kaggle_launch():
         if status in terminal_statuses:
             print(f"Kaggle Worker #2 status is {status}; launch is permitted.", flush=True)
             return
-        if status not in {"CANCEL_ACKNOWLEDGED", "CANCEL_REQUESTED", "QUEUED", "RUNNING"}:
+        if status not in {"CANCEL_REQUESTED", "QUEUED", "RUNNING"}:
             raise RuntimeError(
                 f"Kaggle Worker #2 returned unexpected status {status}; refusing to submit another version."
             )
         if time.monotonic() >= deadline:
             raise RuntimeError(
                 f"Kaggle Worker #2 is still {status} after waiting 5 minutes. "
-                "No new version was pushed; retry the launch after Kaggle finishes stopping the existing session."
+                "No new version was pushed; investigate the active Kaggle session before retrying."
             )
-        print(f"Kaggle Worker #2 is {status}; waiting 15 seconds for Kaggle to release the kernel before pushing.", flush=True)
+        print(f"Kaggle Worker #2 is {status}; waiting 15 seconds for the session to finish before pushing.", flush=True)
         time.sleep(15)
 
 
