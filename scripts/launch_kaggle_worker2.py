@@ -8,7 +8,7 @@ import re
 import subprocess
 import tempfile
 
-KERNEL_ID = "jihangaming/nova-worker-2-kaggle"
+KERNEL_ID = "jihangaming/nova-music-studio-worker-2"
 IDLE_EXIT_SECONDS = int(os.environ.get("NOVA_IDLE_EXIT_SECONDS", "300"))
 POLL_SECONDS = int(os.environ.get("NOVA_POLL_SECONDS", "30"))
 RUN_TIMEOUT_SECONDS = int(os.environ.get("NOVA_KAGGLE_TIMEOUT_SECONDS", "21600"))
