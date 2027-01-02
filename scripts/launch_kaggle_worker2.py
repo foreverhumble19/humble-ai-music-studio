@@ -58,7 +58,7 @@ def patch_worker_secrets_cell(notebook):
         raise RuntimeError("No code cell found for Worker #2 credential initialization.")
     cell = code_cells[0]
     source = cell.get("source", [])
-    source = "\n".join(source) if isinstance(source, list) else str(source)
+    source = "".join(source) if isinstance(source, list) else str(source)
     if SECRETS_FALLBACK_MARKER in source:
         return False
     if "UserSecretsClient" not in source or "HUMBLE_QUEUE_URL" not in source:
@@ -277,7 +277,7 @@ def main():
             if candidate.get("cell_type") != "code":
                 continue
             candidate_source = candidate.get("source", [])
-            candidate_source = "\n".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
+            candidate_source = "".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
             if "RUN_ONE_LIVE_QUEUE_JOB" in candidate_source and "SESSION 11" in candidate_source:
                 real_matches.append((cell_index, candidate_source))
         if len(real_matches) != 1:
@@ -338,7 +338,7 @@ def main():
             if cell.get("cell_type") != "code":
                 continue
             source = cell.get("source", [])
-            source = "\n".join(source) if isinstance(source, list) else str(source)
+            source = "".join(source) if isinstance(source, list) else str(source)
             source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
             if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", source):
                 manual_matches.append((index, cell, source))
