@@ -221,7 +221,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
 <label for="generation-server" style="font-weight:700">Creation mode</label>
 <select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle">Premium Server</option></select>
-<button class="btn" id="start-on-demand" type="button" hidden>Start Premium Server</button>
+
 <span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose a creation mode.</span>
 </div>
 <div class="review-status" id="worker-status"><strong>Checking music status…</strong></div>
@@ -274,7 +274,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
 <label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle">Premium Server — Kaggle</option></select><small class="muted">Choose which server will create this song. Only that server can claim it.</small></label>
-<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="create-start-premium" type="button" hidden>Start Premium Server</button><span class="muted" id="create-server-note" style="font-size:12px">Sign in to choose a server.</span></div>
+<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span class="muted" id="create-server-note" style="font-size:12px">Sign in to choose a server.</span></div>
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
 <label>Song idea / production direction<textarea id="idea" maxlength="1000" placeholder="Describe the song, its hook, energy, instruments, and vocal delivery..."></textarea><span class="muted" style="font-size:11px">Tip: describe the chorus hook, rhythm, instruments, and vocal character. The sound preset below can give you a starting point.</span></label>
 <label>Quick sound preset<select id="sound-preset"><option value="">— None —</option><option value="kpop-anthem">K-pop anthem — bold, catchy, performance-ready</option><option value="dark-edm">Dark EDM — intense, futuristic, heavy drops</option><option value="pop-rnb">Pop R&amp;B — smooth, melodic, emotional</option><option value="pop-rock">Pop rock — energetic, anthemic guitars</option><option value="cinematic">Cinematic — dramatic, powerful soundtrack</option><option value="ballad">Emotional ballad — intimate, soaring vocals</option></select></label>
@@ -366,7 +366,7 @@ const SESSION_KEY="nova-session-v1";
 let novaSession=null;
 try{novaSession=JSON.parse(localStorage.getItem(SESSION_KEY)||"null");}catch{novaSession=null;}
 function sessionHeaders(extra={}){return novaSession?.token?{...extra,Authorization:"Bearer "+novaSession.token}:extra;}
-function clearNovaSession(){novaSession=null;novaIsAdmin=false;setAdminNav();localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;if($("generation-server")){$("generation-server").disabled=true;$("server-save-status").textContent="Sign in to choose your server.";}if($("generation-server-choice")){$("generation-server-choice").disabled=true;$("create-start-premium").hidden=true;$("create-server-note").textContent="Sign in to choose a server.";} }
+function clearNovaSession(){novaSession=null;novaIsAdmin=false;setAdminNav();localStorage.removeItem(SESSION_KEY);$("account-status").textContent="Sign in to save your music";$("signout").hidden=true;$("google-signin").hidden=false;if($("generation-server")){$("generation-server").disabled=true;$("server-save-status").textContent="Sign in to choose your server.";}if($("generation-server-choice")){$("generation-server-choice").disabled=true;$("create-server-note").textContent="Sign in to choose a server.";} }
 async function handleGoogleCredential(result){
  const status=$("account-status");status.textContent="Signing in…";
  try{
@@ -470,7 +470,12 @@ function renderReview(){
    p.lyricsApproved=true;p.lyricsStatus="Approved — sent to production queue";p.queueStatus=data.status||"approved";p.lyricsApprovedAt=new Date().toISOString();
    p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics approved and released to production queue: "+p.title);save();render();
    await refreshQueuePositions();
-   alert("Lyrics approved! Your song is now waiting for music creation.");
+   if(p.server==="kaggle"){
+     const startResponse=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
+     const startData=await startResponse.json().catch(()=>({}));
+     $("server-save-status").textContent=startResponse.ok?(startData.message||"Premium Server is starting for your approved song."):"Lyrics approved and queued. Premium Server startup needs attention: "+(startData.error||"Please retry later.");
+    }
+    alert("Lyrics approved! Your song is now waiting for music creation.");
   }catch(error){button.disabled=false;button.textContent="Approve Lyrics";alert("Could not approve this song: "+error.message);}
  });
 }
@@ -816,32 +821,32 @@ async function refreshQueuePositions(){
 }
 setInterval(refreshQueuePositions,15000);
 async function refreshGenerationServer(){
- const select=$("generation-server"),note=$("server-save-status"),startButton=$("start-on-demand");
+ const select=$("generation-server"),note=$("server-save-status");
  if(!select)return;
- if(!novaSession?.token){select.disabled=true;if(startButton)startButton.hidden=true;const createSelect=$("generation-server-choice"),createStart=$("create-start-premium"),createNote=$("create-server-note");if(createSelect)createSelect.disabled=true;if(createStart)createStart.hidden=true;if(createNote)createNote.textContent="Sign in to choose a server.";note.textContent="Sign in to choose a creation mode.";return;}
+ if(!novaSession?.token){select.disabled=true;const createSelect=$("generation-server-choice"),createNote=$("create-server-note");if(createSelect)createSelect.disabled=true;if(createNote)createNote.textContent="Sign in to choose a server.";note.textContent="Sign in to choose a creation mode.";return;}
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{headers:sessionHeaders(),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your creation mode.");
   select.value=d.server==="kaggle"?"kaggle":"colab";select.dataset.savedValue=select.value;select.disabled=false;
-  const createSelect=$("generation-server-choice"),createStart=$("create-start-premium"),createNote=$("create-server-note");
+  const createSelect=$("generation-server-choice"),createNote=$("create-server-note");
   if(createSelect){createSelect.value=select.value;createSelect.disabled=false;}
-  if(createStart)createStart.hidden=select.value!=="kaggle";
+  
   if(createNote)createNote.textContent="This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
-  if(startButton)startButton.hidden=select.value!=="kaggle";
+  
   note.textContent="New songs will use the selected mode.";
  }catch(e){note.textContent=e.message||"Creation mode unavailable.";}
 }
 $("generation-server").addEventListener("change",async()=>{
- const select=$("generation-server"),note=$("server-save-status"),startButton=$("start-on-demand"),previous=select.dataset.savedValue||"colab";
+ const select=$("generation-server"),note=$("server-save-status"),previous=select.dataset.savedValue||"colab";
  if(!novaSession?.token){select.disabled=true;note.textContent="Please sign in first.";return;}
  select.disabled=true;note.textContent="Saving creation mode…";
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:select.value})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save creation mode.");
   select.dataset.savedValue=d.server;
-  const createSelect=$("generation-server-choice"),createStart=$("create-start-premium"),createNote=$("create-server-note");
+  const createSelect=$("generation-server-choice"),createNote=$("create-server-note");
   if(createSelect)createSelect.value=d.server;
-  if(createStart)createStart.hidden=d.server!=="kaggle";
+  
   if(createNote)createNote.textContent="This song will be assigned only to "+(d.server==="kaggle"?"Kaggle":"Colab")+".";
   note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Default Server":"Premium Server")+".";
  }catch(e){select.value=previous;note.textContent=e.message||"Could not save creation mode.";}
@@ -872,15 +877,15 @@ $("create-start-premium").addEventListener("click",async()=>{
  finally{button.disabled=false;button.textContent="Start Premium Server";}
 });
 $("generation-server-choice").addEventListener("change",async()=>{
- const choice=$("generation-server-choice"),note=$("create-server-note"),home=$("generation-server"),start=$("create-start-premium");
+ const choice=$("generation-server-choice"),note=$("create-server-note"),home=$("generation-server");
  if(!novaSession?.token){choice.disabled=true;note.textContent="Please sign in first.";return;}
  const previous=home.dataset.savedValue||"colab";choice.disabled=true;note.textContent="Saving your server choice…";
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:choice.value})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save your server choice.");
   home.value=d.server;home.dataset.savedValue=d.server;home.disabled=false;
-  if(start)start.hidden=d.server!=="kaggle";
-  $("start-on-demand").hidden=d.server!=="kaggle";
+  
+  
   note.textContent="Saved. This song will be assigned only to "+(d.server==="kaggle"?"Kaggle":"Colab")+".";
   refreshWorkerStatus();
  }catch(e){choice.value=previous;note.textContent=e.message||"Could not save your server choice.";}
@@ -900,7 +905,7 @@ async function refreshWorkerStatus(){
   const labels={online:"Ready to create",busy:"Creating your song",starting:"Starting up…",offline:"Offline",error:"Something needs attention"};
   status.textContent=mode+": "+(labels[data.state]||"Status unknown");
   status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
-  detail.textContent=data.state==="busy"?"Your song is being made. This may take a little while.":data.state==="online"?"Your music studio is ready.":data.state==="starting"?"Your Premium Server is starting. This may take a few minutes.":data.state==="offline"?(server==="kaggle"?"Your Premium Server is not running yet. Press Start Premium Server to turn it on.":"Your Default Server is not connected right now."):"We’re checking your music studio.";
+  detail.textContent=data.state==="busy"?"Your song is being made. This may take a little while.":data.state==="online"?"Your music studio is ready.":data.state==="starting"?"Your Premium Server is starting. This may take a few minutes.":data.state==="offline"?(server==="kaggle"?"Your Premium Server will start automatically after you approve lyrics.":"Your Default Server is not connected right now."):"We’re checking your music studio.";
  }catch(error){
   workerSnapshot={state:"offline",detail:"Could not connect to the music studio"};renderEmployees();
   status.textContent="Status unavailable";status.style.color="var(--red)";
