@@ -300,7 +300,7 @@ async function handle(request,env) {
        return response({ok:true,status:"completed",title,audio_filename:audioFilename,message:"MP3, JSON package, and Nova library were updated."},200,headers);
      } catch(error) {
        const rollbackErrors=[];
-       if(mp3Renamed) {
+       if(owned.audio_key) {
          try { await renameDriveMp3(env,owned.audio_key,owned.audio_filename); }
          catch(rollbackError) { rollbackErrors.push("MP3 rollback failed: "+String(rollbackError.message||rollbackError)); }
        }
