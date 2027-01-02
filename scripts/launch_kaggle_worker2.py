@@ -7,6 +7,7 @@ import pathlib
 import re
 import subprocess
 import tempfile
+import time
 
 KERNEL_ID = "jihangaming/nova-music-studio-worker-2"
 IDLE_EXIT_SECONDS = int(os.environ.get("NOVA_IDLE_EXIT_SECONDS", "300"))
@@ -21,24 +22,35 @@ def run(command, cwd=None):
 
 
 def refuse_duplicate_kaggle_launch():
-    """Block duplicate launches while Kaggle reports a queued or running session."""
-    command = ["kaggle", "kernels", "status", KERNEL_ID]
-    print("+", " ".join(command), "(duplicate-launch safety check)", flush=True)
-    result = subprocess.run(command, text=True, capture_output=True)
-    output = (result.stdout or "") + "\n" + (result.stderr or "")
-    print(output.strip(), flush=True)
-    if result.returncode != 0:
-        raise RuntimeError("Could not verify Kaggle Worker #2 status; refusing to submit another version.")
-    match = re.search(r"KernelWorkerStatus\.([A-Z_]+)", output)
-    if not match:
-        raise RuntimeError("Kaggle returned an unrecognized status; refusing to submit another version.")
-    status = match.group(1)
-    if status not in {"COMPLETE", "ERROR", "CANCELLED", "CANCELED", "CANCEL_ACKNOWLEDGED"}:
-        raise RuntimeError(
-            f"Kaggle Worker #2 is {status}. No new version was submitted. "
-            "Wait until the existing run is fully stopped or completed."
-        )
-    print(f"Kaggle Worker #2 status is {status}; launch is permitted.", flush=True)
+    """Wait for Kaggle cancellation to finish before allowing a new version push."""
+    terminal_statuses = {"COMPLETE", "ERROR", "CANCELLED", "CANCELED", "NEW_SCRIPT"}
+    deadline = time.monotonic() + 300
+    while True:
+        command = ["kaggle", "kernels", "status", KERNEL_ID]
+        print("+", " ".join(command), "(duplicate-launch safety check)", flush=True)
+        result = subprocess.run(command, text=True, capture_output=True)
+        output = (result.stdout or "") + "\n" + (result.stderr or "")
+        print(output.strip(), flush=True)
+        if result.returncode != 0:
+            raise RuntimeError("Could not verify Kaggle Worker #2 status; refusing to submit another version.")
+        match = re.search(r"KernelWorkerStatus\.([A-Z_]+)", output)
+        if not match:
+            raise RuntimeError("Kaggle returned an unrecognized status; refusing to submit another version.")
+        status = match.group(1)
+        if status in terminal_statuses:
+            print(f"Kaggle Worker #2 status is {status}; launch is permitted.", flush=True)
+            return
+        if status not in {"CANCEL_ACKNOWLEDGED", "CANCEL_REQUESTED", "QUEUED", "RUNNING"}:
+            raise RuntimeError(
+                f"Kaggle Worker #2 returned unexpected status {status}; refusing to submit another version."
+            )
+        if time.monotonic() >= deadline:
+            raise RuntimeError(
+                f"Kaggle Worker #2 is still {status} after waiting 5 minutes. "
+                "No new version was pushed; retry the launch after Kaggle finishes stopping the existing session."
+            )
+        print(f"Kaggle Worker #2 is {status}; waiting 15 seconds for Kaggle to release the kernel before pushing.", flush=True)
+        time.sleep(15)
 
 
 
@@ -408,7 +420,7 @@ def main():
         checked_source = "".join(check["cells"][index]["source"])
         compile(checked_source, "session_11_automatic", "exec")
         metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-        print("Notebook preflight passed: queue cell transformed; private model and credentials datasets attached; credential values excluded; GPU T4 x2 requested.", flush=True)
+        print("Notebook preflight passed: Session 11 code validated; private model and credentials datasets attached; credential values excluded; GPU T4 x2 requested.", flush=True)
         # Never create a second Kaggle version while an earlier run is active.
         refuse_duplicate_kaggle_launch()
         run(["kaggle", "kernels", "push", "-p", str(folder), "--accelerator", "NvidiaTeslaT4", "--timeout", str(RUN_TIMEOUT_SECONDS)])
