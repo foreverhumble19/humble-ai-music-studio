@@ -452,11 +452,13 @@ async function handle(request,env) {
   }
 
   if(path==="/api/worker/status" && request.method==="GET") {
-    const row=await env.DB.prepare("SELECT state,detail,updated_at FROM worker_status WHERE id=1").first();
-    if(!row) return response({state:"offline",detail:"Colab worker has not connected yet."},200,headers);
-    const age=Date.now()-new Date(row.updated_at).getTime();
-    const staleAfter=row.state==="busy"?2*60*60*1000:120000;
-    if(!Number.isFinite(age)||age>staleAfter) return response({state:"offline",detail:"No recent heartbeat from the Colab worker.",updated_at:row.updated_at},200,headers);
+    await ensureServerRoutingSchema(env);
+    const server=String(url.searchParams.get("server")||"kaggle").toLowerCase();
+    if(!["colab","kaggle"].includes(server))return response({error:"Unknown generation server."},400,headers);
+    const row=await env.DB.prepare("SELECT server,state,detail,worker_id,updated_at FROM worker_server_status WHERE server=?").bind(server).first();
+    if(!row)return response({server,state:"offline",detail:server==="colab"?"Colab has not connected yet.":"Kaggle has not connected yet."},200,headers);
+    const age=Date.now()-new Date(row.updated_at).getTime(),staleAfter=row.state==="busy"?2*60*60*1000:120000;
+    if(!Number.isFinite(age)||age>staleAfter)return response({server,state:"offline",detail:"No recent heartbeat from this server.",updated_at:row.updated_at},200,headers);
     return response(row,200,headers);
   }
 
