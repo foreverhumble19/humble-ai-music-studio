@@ -220,7 +220,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <p class="muted">See when your songs are ready to create.</p>
 <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
 <label for="generation-server" style="font-weight:700">Creation mode</label>
-<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle">Premium Server</option></select>
+<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle" disabled>Premium Server — temporarily unavailable</option></select>
 
 <span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose a creation mode.</span>
 </div>
@@ -273,7 +273,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <section class="panel page create-panel" data-pages="studio" id="create">
 <div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
-<label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle">Premium Server — Kaggle</option></select><small class="muted">Choose which server will create this song. Only that server can claim it.</small></label>
+<label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle" disabled>Premium Server — temporarily unavailable</option></select><small class="muted">Premium Server is temporarily disabled. You can use Default Server — Colab.</small></label>
 <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span class="muted" id="create-server-note" style="font-size:12px">Sign in to choose a server.</span></div>
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
 <label>Song idea / production direction<textarea id="idea" maxlength="1000" placeholder="Describe the song, its hook, energy, instruments, and vocal delivery..."></textarea><span class="muted" style="font-size:11px">Tip: describe the chorus hook, rhythm, instruments, and vocal character. The sound preset below can give you a starting point.</span></label>
@@ -470,7 +470,7 @@ function renderReview(){
    p.lyricsApproved=true;p.lyricsStatus="Approved — sent to production queue";p.queueStatus=data.status||"approved";p.lyricsApprovedAt=new Date().toISOString();
    p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics approved and released to production queue: "+p.title);save();render();
    await refreshQueuePositions();
-   if(p.server==="kaggle"){
+   if(p.server==="kaggle" && !KAGGLE_TEMPORARILY_DISABLED){
     try{
      const startResponse=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
      const startData=await startResponse.json().catch(()=>({}));
@@ -816,7 +816,7 @@ async function refreshQueuePositions(){
    p.queuePosition=Number.isInteger(d.queue_position)?d.queue_position:null;
    p.queueTotal=Number(d.queue_total)||0;
    p.queueError=d.error||"";
-   if(p.server==="kaggle"&&p.lyricsApproved===true&&p.queueStatus==="approved"){
+   if(p.server==="kaggle"&&!KAGGLE_TEMPORARILY_DISABLED&&p.lyricsApproved===true&&p.queueStatus==="approved"){
     try{
      const start=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
      const startData=await start.json().catch(()=>({}));
@@ -832,6 +832,7 @@ async function refreshQueuePositions(){
  renderProjects();
 }
 setInterval(refreshQueuePositions,15000);
+const KAGGLE_TEMPORARILY_DISABLED=true; // Temporary switch: re-enable when Kaggle GPU service is ready.
 async function refreshGenerationServer(){
  const select=$("generation-server"),note=$("server-save-status");
  if(!select)return;
@@ -839,7 +840,7 @@ async function refreshGenerationServer(){
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{headers:sessionHeaders(),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your creation mode.");
-  select.value=d.server==="kaggle"?"kaggle":"colab";select.dataset.savedValue=select.value;select.disabled=false;
+  select.value=KAGGLE_TEMPORARILY_DISABLED?"colab":(d.server==="kaggle"?"kaggle":"colab");select.dataset.savedValue=select.value;select.disabled=false;
   const createSelect=$("generation-server-choice"),createNote=$("create-server-note");
   if(createSelect){createSelect.value=select.value;createSelect.disabled=false;}
   
