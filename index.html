@@ -232,7 +232,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <p class="review-note">Music creation may take a little while. You can check back here for updates.</p>
 <div class="review-status" id="kaggle-queue-panel" style="margin-top:14px">
  <strong>Slow Server — Kaggle status</strong>
- <div id="kaggle-queue-state" style="margin-top:8px">Checking Kaggle notebook status…</div>
+ <div id="kaggle-queue-state" style="margin-top:8px">Checking latest Kaggle status reported to Nova…</div>
  <div id="kaggle-queue-position" class="review-note">Queue position: Not provided by Kaggle's documented status API.</div>
  <div id="kaggle-queue-updated" class="review-note">Last checked: —</div>
  <button class="btn" id="refresh-kaggle-queue" type="button" style="margin-top:8px">Refresh Kaggle status</button>
@@ -890,7 +890,7 @@ $("generation-server-choice").addEventListener("change",async()=>{
 async function refreshKaggleQueueStatus(){
  const state=$("kaggle-queue-state"),position=$("kaggle-queue-position"),updated=$("kaggle-queue-updated");
  if(!state||!position||!updated)return;
- state.textContent="Checking latest Kaggle notebook status…";
+ state.textContent="Checking latest Kaggle status reported to Nova…";
  try{
   const r=await fetch(QUEUE_API+"/api/worker/status?server=kaggle&t="+Date.now(),{cache:"no-store"});
   if(!r.ok)throw new Error("Kaggle status is temporarily unavailable.");
@@ -898,7 +898,7 @@ async function refreshKaggleQueueStatus(){
   state.textContent=labels[d.state]||("Kaggle status: "+(d.state||"unknown"));
   state.style.color=d.state==="online"?"var(--green)":d.state==="error"?"var(--red)":d.state==="queued"||d.state==="starting"?"#f0c36a":"var(--white)";
   position.textContent="Queue position: Not exposed by Kaggle's documented status API.";
-  updated.textContent="Last status update: "+(d.updated_at?new Date(d.updated_at).toLocaleString():"No timestamp available")+" · Checked "+new Date().toLocaleTimeString();
+  updated.textContent="Last status recorded by Nova: "+(d.updated_at?new Date(d.updated_at).toLocaleString():"No timestamp available")+" · Checked "+new Date().toLocaleTimeString();
  }catch(e){
   state.textContent=e.message||"Could not retrieve Kaggle status.";
   position.textContent="Queue position: Unavailable.";
