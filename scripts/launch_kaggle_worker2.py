@@ -237,11 +237,12 @@ def main():
             "if not RUN_ONE_LIVE_QUEUE_JOB:\n"
             "    print(\"SESSION 11 SKIPPED — manual test fixture.\")\n"
             "else:\n"
-            "    job = None\n"
-            "    if not job:\n"
-            "        print(\"No approved song is waiting. No job was claimed.\")\n"
-            "    else:\n"
-            "        print(\"Process one approved job.\")\n"
+            "    while True:\n"
+            "        job = None\n"
+            "        if not job:\n"
+            "            print(\"No approved song is waiting. No job was claimed.\")\n"
+            "        else:\n"
+            "            print(\"Process one approved job.\")\n"
         )
         transformed = transform_session_11(fixture_source)
         compile(transformed, "session_11_fixture", "exec")
