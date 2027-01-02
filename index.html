@@ -220,7 +220,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <p class="muted">See when your songs are ready to create.</p>
 <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
 <label for="generation-server" style="font-weight:700">Creation mode</label>
-<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle" disabled>Premium Server — temporarily unavailable</option></select>
+<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle" disabled>Slow Server — Kaggle (paused)</option></select>
 
 <span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose a creation mode.</span>
 </div>
@@ -230,6 +230,13 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <button class="btn" id="refresh-worker" type="button">Refresh status</button>
 </div>
 <p class="review-note">Music creation may take a little while. You can check back here for updates.</p>
+<div class="review-status" id="kaggle-queue-panel" style="margin-top:14px">
+ <strong>Slow Server — Kaggle status</strong>
+ <div id="kaggle-queue-state" style="margin-top:8px">Checking Kaggle notebook status…</div>
+ <div id="kaggle-queue-position" class="review-note">Queue position: Not provided by Kaggle's documented status API.</div>
+ <div id="kaggle-queue-updated" class="review-note">Last checked: —</div>
+ <button class="btn" id="refresh-kaggle-queue" type="button" style="margin-top:8px">Refresh Kaggle status</button>
+</div>
 </section>
 
 <main>
@@ -273,7 +280,7 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <section class="panel page create-panel" data-pages="studio" id="create">
 <div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
-<label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle" disabled>Premium Server — temporarily unavailable</option></select><small class="muted">Premium Server is temporarily disabled. You can use Default Server — Colab.</small></label>
+<label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle" disabled>Slow Server — Kaggle (paused)</option></select><small class="muted">Slow Server — Kaggle is paused while queue monitoring is prepared. Default Server — Colab remains available.</small></label>
 <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><span class="muted" id="create-server-note" style="font-size:12px">Sign in to choose a server.</span></div>
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
 <label>Song idea / production direction<textarea id="idea" maxlength="1000" placeholder="Describe the song, its hook, energy, instruments, and vocal delivery..."></textarea><span class="muted" style="font-size:11px">Tip: describe the chorus hook, rhythm, instruments, and vocal character. The sound preset below can give you a starting point.</span></label>
@@ -474,7 +481,7 @@ function renderReview(){
     try{
      const startResponse=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
      const startData=await startResponse.json().catch(()=>({}));
-     $("server-save-status").textContent=startResponse.ok?(startData.message||"Premium Server is starting for your approved song."):"Lyrics approved and queued. Premium Server startup will be retried.";
+     $("server-save-status").textContent=startResponse.ok?(startData.message||"Slow Server — Kaggle is starting for your approved song."):"Lyrics approved and queued. Premium Server startup will be retried.";
     }catch{
      $("server-save-status").textContent="Lyrics approved and queued. Premium Server startup will be retried.";
     }
@@ -844,9 +851,9 @@ async function refreshGenerationServer(){
   const createSelect=$("generation-server-choice"),createNote=$("create-server-note");
   if(createSelect){createSelect.value=select.value;createSelect.disabled=false;}
   
-  if(createNote)createNote.textContent=KAGGLE_TEMPORARILY_DISABLED?"Premium Server is temporarily paused. New songs will use Default Server — Colab.":"This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
+  if(createNote)createNote.textContent=KAGGLE_TEMPORARILY_DISABLED?"Slow Server — Kaggle is temporarily paused. New songs will use Default Server — Colab.":"This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
   
-  note.textContent=KAGGLE_TEMPORARILY_DISABLED?"Premium Server is temporarily paused. Default Server — Colab remains available.":"New songs will use the selected mode.";
+  note.textContent=KAGGLE_TEMPORARILY_DISABLED?"Slow Server — Kaggle is temporarily paused. Default Server — Colab remains available.":"New songs will use the selected mode.";
  }catch(e){note.textContent=e.message||"Creation mode unavailable.";}
 }
 $("generation-server").addEventListener("change",async()=>{
@@ -880,6 +887,27 @@ $("generation-server-choice").addEventListener("change",async()=>{
  }catch(e){choice.value=previous;note.textContent=e.message||"Could not save your server choice.";}
  finally{choice.disabled=false;}
 });
+async function refreshKaggleQueueStatus(){
+ const state=$("kaggle-queue-state"),position=$("kaggle-queue-position"),updated=$("kaggle-queue-updated");
+ if(!state||!position||!updated)return;
+ state.textContent="Checking latest Kaggle notebook status…";
+ try{
+  const r=await fetch(QUEUE_API+"/api/worker/status?server=kaggle&t="+Date.now(),{cache:"no-store"});
+  if(!r.ok)throw new Error("Kaggle status is temporarily unavailable.");
+  const d=await r.json(),labels={queued:"Queued — waiting for a Kaggle GPU",starting:"Starting / waiting for Kaggle",online:"Ready",busy:"Running a music-generation task",offline:"No active Kaggle status is being reported",error:"Kaggle reported an error"};
+  state.textContent=labels[d.state]||("Kaggle status: "+(d.state||"unknown"));
+  state.style.color=d.state==="online"?"var(--green)":d.state==="error"?"var(--red)":d.state==="queued"||d.state==="starting"?"#f0c36a":"var(--white)";
+  position.textContent="Queue position: Not exposed by Kaggle's documented status API.";
+  updated.textContent="Last status update: "+(d.updated_at?new Date(d.updated_at).toLocaleString():"No timestamp available")+" · Checked "+new Date().toLocaleTimeString();
+ }catch(e){
+  state.textContent=e.message||"Could not retrieve Kaggle status.";
+  position.textContent="Queue position: Unavailable.";
+  updated.textContent="Last checked: "+new Date().toLocaleTimeString();
+ }
+}
+$("refresh-kaggle-queue").addEventListener("click",refreshKaggleQueueStatus);
+refreshKaggleQueueStatus();
+setInterval(refreshKaggleQueueStatus,60000);
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
