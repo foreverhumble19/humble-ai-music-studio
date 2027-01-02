@@ -246,51 +246,62 @@ def main():
         )
         transformed = transform_session_11(fixture_source)
         compile(transformed, "session_11_fixture", "exec")
-        print("LOCAL TRANSFORM TEST PASSED — automatic-loop transformation compiles against the verified Session 11 structure.", flush=True)
+        repo_root = pathlib.Path(__file__).resolve().parents[1]
+        source_path = repo_root / "kaggle" / "Nova_Worker_2_Kaggle.ipynb"
+        source_nb = json.loads(source_path.read_text(encoding="utf-8"))
+        real_matches = []
+        for cell_index, candidate in enumerate(source_nb.get("cells", [])):
+            if candidate.get("cell_type") != "code":
+                continue
+            candidate_source = candidate.get("source", [])
+            candidate_source = "".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
+            if "RUN_ONE_LIVE_QUEUE_JOB" in candidate_source and "SESSION 11" in candidate_source:
+                real_matches.append((cell_index, candidate_source))
+        if len(real_matches) != 1:
+            raise RuntimeError(f"Expected one checked-in Session 11 cell; found {len(real_matches)}.")
+        real_index, real_source = real_matches[0]
+        real_transformed = transform_session_11(real_source)
+        compile(real_transformed, f"real_session_11_cell_{real_index}", "exec")
+        print("CHECKED-IN NOTEBOOK SESSION 11 TRANSFORM TEST PASSED.", flush=True)
+        print("LOCAL TRANSFORM TEST PASSED — fresh notebook source and queue-loop transformation compile.", flush=True)
         return
 
     if not os.environ.get("KAGGLE_API_TOKEN"):
         raise RuntimeError("KAGGLE_API_TOKEN secret is missing.")
     with tempfile.TemporaryDirectory(prefix="nova-kaggle-worker2-") as tmp:
         folder = pathlib.Path(tmp)
-        run(["kaggle", "kernels", "pull", KERNEL_ID, "-p", str(folder), "-m"])
+        # Rebuild from the checked-in notebook instead of pulling the deleted kernel.
+        repo_root = pathlib.Path(__file__).resolve().parents[1]
+        source_notebook = repo_root / "kaggle" / "Nova_Worker_2_Kaggle.ipynb"
+        if not source_notebook.is_file():
+            raise RuntimeError(f"Checked-in Worker #2 notebook is missing: {source_notebook}")
+        notebook_path = folder / "Nova_Worker_2_Kaggle.ipynb"
+        notebook_path.write_text(source_notebook.read_text(encoding="utf-8"), encoding="utf-8")
         metadata_path = folder / "kernel-metadata.json"
-        if not metadata_path.is_file():
-            raise RuntimeError("Kaggle did not return kernel-metadata.json.")
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-        if metadata.get("id") != KERNEL_ID:
-            raise RuntimeError(f"Pulled unexpected Kaggle kernel: {metadata.get('id')!r}")
-        if str(metadata.get("enable_gpu", "false")).strip().lower() not in ("true", "1"):
-            raise RuntimeError("The existing Kaggle kernel metadata does not have GPU enabled.")
-        if "jihangaming/nova-ace-step-models" not in metadata.get("dataset_sources", []):
-            raise RuntimeError("The private Nova ACE-Step model dataset is not attached to this Kaggle kernel.")
-        notebook_path = folder / metadata["code_file"]
-        if not notebook_path.is_file() or notebook_path.suffix.lower() != ".ipynb":
-            raise RuntimeError("The pulled Kaggle kernel is not the expected notebook.")
+        metadata = {
+            "id": KERNEL_ID,
+            "title": "Nova Music Studio Worker 2",
+            "code_file": notebook_path.name,
+            "language": "python",
+            "kernel_type": "notebook",
+            "is_private": "true",
+            "enable_gpu": "true",
+            "enable_internet": "true",
+            "dataset_sources": [
+                "jihangaming/nova-ace-step-models",
+                SECRETS_DATASET_ID,
+            ],
+            "competition_sources": [],
+            "kernel_sources": [],
+        }
         notebook = json.loads(notebook_path.read_text(encoding="utf-8"))
         if "--diagnose-remote" in sys.argv:
-            code_cells = []
-            for cell_index, candidate in enumerate(notebook.get("cells", [])):
-                if candidate.get("cell_type") != "code":
-                    continue
-                candidate_source = candidate.get("source", [])
-                candidate_source = "".join(candidate_source) if isinstance(candidate_source, list) else str(candidate_source)
-                normalized = candidate_source.replace("\r\n", "\n").replace("\r", "\n")
-                code_cells.append({
-                    "index": cell_index,
-                    "has_manual_switch_name": "RUN_ONE_LIVE_QUEUE_JOB" in normalized,
-                    "has_exact_manual_switch": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", normalized)),
-                    "has_session_11_heading": "SESSION 11" in normalized,
-                    "first_line": normalized.splitlines()[0][:160] if normalized.splitlines() else "",
-                })
-            print("KAGGLE REMOTE NOTEBOOK DIAGNOSTICS:", json.dumps({
-                "kernel_id": metadata.get("id"),
-                "code_file": metadata.get("code_file"),
+            print("FRESH NOTEBOOK SOURCE READY:", json.dumps({
+                "kernel_id": KERNEL_ID,
+                "code_file": notebook_path.name,
                 "cell_count": len(notebook.get("cells", [])),
-                "code_cell_count": len(code_cells),
-                "candidate_cells": code_cells,
-                "action": "diagnose_only_no_notebook_write_no_kaggle_push",
-            }, ensure_ascii=False), flush=True)
+                "action": "diagnose_only_no_kaggle_push",
+            }), flush=True)
             return
 
         # The API-triggered Kaggle run may not receive editor-attached User Secrets.
