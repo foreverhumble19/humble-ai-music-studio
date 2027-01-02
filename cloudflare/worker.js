@@ -295,7 +295,19 @@ async function handle(request,env) {
     if(!user)return response({error:"Please sign in to start your Premium Server."},401,headers);
     await ensureServerRoutingSchema(env);
     const preference=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
-    if(preference?.generation_server!=="kaggle")return response({error:"Choose Premium Server first, then try again."},409,headers);
+    let body={};try{body=await request.json();}catch{}
+    if(body.job_id){
+      const linkedJob=await env.DB.prepare("SELECT j.target_server,o.google_sub FROM jobs j JOIN nova_job_owners o ON o.job_id=j.id WHERE j.id=?").bind(String(body.job_id)).first();
+      if(!linkedJob||linkedJob.google_sub!==user.google_sub||linkedJob.target_server!=="kaggle")return response({error:"This approved song is not assigned to your Premium Server."},403,headers);
+    }else if(preference?.generation_server!=="kaggle"){
+      return response({error:"Choose Premium Server first, then try again."},409,headers);
+    }
+    const existing=await env.DB.prepare("SELECT state,updated_at FROM worker_server_status WHERE server='kaggle'").first();
+    if(existing && ["starting","online","busy"].includes(existing.state)){
+      const age=Date.now()-new Date(existing.updated_at).getTime();
+      const staleAfter=existing.state==="starting"?15*60*1000:2*60*60*1000;
+      if(Number.isFinite(age)&&age<=staleAfter)return response({ok:true,state:existing.state,message:existing.state==="starting"?"Your Premium Server is already starting. Your song is safely queued.":"Your Premium Server is already running. Your song is safely queued."},202,headers);
+    }
     if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Your Premium Server is not ready to start yet. Please try again later."},503,headers);
     const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-worker-2-on-demand.yml/dispatches",{
       method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Nova-Music-Studio-Worker"},
