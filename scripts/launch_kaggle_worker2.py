@@ -283,7 +283,7 @@ def main():
         if len(real_matches) != 1:
             raise RuntimeError(f"Expected one checked-in Session 11 cell; found {len(real_matches)}.")
         real_index, real_source = real_matches[0]
-        if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*True\\s*$", real_source):
+        if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*True\s*$", real_source):
             compile(real_source, f"real_session_11_one_shot_{real_index}", "exec")
             print("CHECKED-IN NOTEBOOK SESSION 11 ONE-SHOT TEST PASSED.", flush=True)
         else:
