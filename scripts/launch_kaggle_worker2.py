@@ -21,7 +21,7 @@ def run(command, cwd=None):
 
 
 def refuse_duplicate_kaggle_launch():
-    """Fail closed unless Kaggle confirms the previous kernel is terminal."""
+    """Block duplicate launches while Kaggle reports a queued or running session."""
     command = ["kaggle", "kernels", "status", KERNEL_ID]
     print("+", " ".join(command), "(duplicate-launch safety check)", flush=True)
     result = subprocess.run(command, text=True, capture_output=True)
@@ -33,7 +33,7 @@ def refuse_duplicate_kaggle_launch():
     if not match:
         raise RuntimeError("Kaggle returned an unrecognized status; refusing to submit another version.")
     status = match.group(1)
-    if status not in {"COMPLETE", "ERROR", "CANCELLED", "CANCELED"}:
+    if status not in {"COMPLETE", "ERROR", "CANCELLED", "CANCELED", "CANCEL_ACKNOWLEDGED"}:
         raise RuntimeError(
             f"Kaggle Worker #2 is {status}. No new version was submitted. "
             "Wait until the existing run is fully stopped or completed."
