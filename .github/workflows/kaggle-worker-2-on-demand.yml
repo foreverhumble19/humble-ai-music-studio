@@ -1,4 +1,5 @@
 name: Launch Nova Kaggle Worker 2
+# Rebuild validation also runs when the launcher changes on main.
 
 on:
   push:
