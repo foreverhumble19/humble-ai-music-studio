@@ -43,6 +43,15 @@ async function sessionUser(request, env) {
     FROM nova_sessions s JOIN nova_users u ON u.google_sub=s.google_sub
     WHERE s.token_hash=? AND s.expires_at > ?`).bind(hash,new Date().toISOString()).first();
 }
+async function ensureServerRoutingSchema(env) {
+  await env.DB.batch([
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_user_preferences (google_sub TEXT PRIMARY KEY, generation_server TEXT NOT NULL DEFAULT 'kaggle', updated_at TEXT NOT NULL)"),
+    env.DB.prepare("CREATE TABLE IF NOT EXISTS worker_server_status (server TEXT PRIMARY KEY, state TEXT NOT NULL, detail TEXT, worker_id TEXT, updated_at TEXT NOT NULL)")
+  ]);
+  try { await env.DB.prepare("ALTER TABLE jobs ADD COLUMN target_server TEXT").run(); }
+  catch (e) { if (!String(e).toLowerCase().includes("duplicate column")) throw e; }
+  await env.DB.prepare("UPDATE jobs SET target_server='kaggle' WHERE target_server IS NULL OR target_server=''").run();
+}
 async function ensureNovaAuthTables(env) {
   await env.DB.batch([
     env.DB.prepare("CREATE TABLE IF NOT EXISTS nova_users (google_sub TEXT PRIMARY KEY,email TEXT NOT NULL,name TEXT,created_at TEXT NOT NULL,updated_at TEXT NOT NULL)"),
@@ -265,6 +274,21 @@ async function handle(request,env) {
     await env.DB.prepare("INSERT INTO nova_sessions (token_hash,google_sub,expires_at,created_at) VALUES (?,?,?,?)")
       .bind(hash,google.sub,expires,now).run();
     return response({session_token:token,expires_at:expires,user:{email:google.email,name:google.name||""}},200,headers);
+  }
+  if(path==="/api/me/generation-server" && (request.method==="GET" || request.method==="PUT")) {
+    const user=await sessionUser(request,env);
+    if(!user)return response({error:"Please sign in to choose your generation server."},401,headers);
+    await ensureServerRoutingSchema(env);
+    if(request.method==="PUT") {
+      let body;try{body=await request.json();}catch{return response({error:"Invalid JSON."},400,headers);}
+      const server=String(body.server||"").toLowerCase();
+      if(!["colab","kaggle"].includes(server))return response({error:"Choose either Colab or Kaggle."},400,headers);
+      const now=new Date().toISOString();
+      await env.DB.prepare("INSERT INTO nova_user_preferences (google_sub,generation_server,updated_at) VALUES (?,?,?) ON CONFLICT(google_sub) DO UPDATE SET generation_server=excluded.generation_server,updated_at=excluded.updated_at").bind(user.google_sub,server,now).run();
+      return response({ok:true,server,message:"Your generation server preference has been saved. It applies to new song requests."},200,headers);
+    }
+    const row=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
+    return response({server:row?.generation_server||"kaggle"},200,headers);
   }
   if(path==="/api/me" && request.method==="GET") {
     const user=await sessionUser(request,env);
