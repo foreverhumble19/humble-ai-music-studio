@@ -283,10 +283,14 @@ def main():
         if len(real_matches) != 1:
             raise RuntimeError(f"Expected one checked-in Session 11 cell; found {len(real_matches)}.")
         real_index, real_source = real_matches[0]
-        real_transformed = transform_session_11(real_source)
-        compile(real_transformed, f"real_session_11_cell_{real_index}", "exec")
-        print("CHECKED-IN NOTEBOOK SESSION 11 TRANSFORM TEST PASSED.", flush=True)
-        print("LOCAL TRANSFORM TEST PASSED — fresh notebook source and queue-loop transformation compile.", flush=True)
+        if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*True\\s*$", real_source):
+            compile(real_source, f"real_session_11_one_shot_{real_index}", "exec")
+            print("CHECKED-IN NOTEBOOK SESSION 11 ONE-SHOT TEST PASSED.", flush=True)
+        else:
+            real_transformed = transform_session_11(real_source)
+            compile(real_transformed, f"real_session_11_cell_{real_index}", "exec")
+            print("CHECKED-IN NOTEBOOK SESSION 11 TRANSFORM TEST PASSED.", flush=True)
+        print("LOCAL TRANSFORM TEST PASSED — fixture transformation and checked-in Session 11 compile.", flush=True)
         return
 
     if not os.environ.get("KAGGLE_API_TOKEN"):
