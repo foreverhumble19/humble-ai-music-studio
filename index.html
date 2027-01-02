@@ -471,10 +471,14 @@ function renderReview(){
    p.compositionPackage=null;p.compositionStatus="";addActivity("Lyrics approved and released to production queue: "+p.title);save();render();
    await refreshQueuePositions();
    if(p.server==="kaggle"){
+    try{
      const startResponse=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
      const startData=await startResponse.json().catch(()=>({}));
-     $("server-save-status").textContent=startResponse.ok?(startData.message||"Premium Server is starting for your approved song."):"Lyrics approved and queued. Premium Server startup needs attention: "+(startData.error||"Please retry later.");
+     $("server-save-status").textContent=startResponse.ok?(startData.message||"Premium Server is starting for your approved song."):"Lyrics approved and queued. Premium Server startup will be retried.";
+    }catch{
+     $("server-save-status").textContent="Lyrics approved and queued. Premium Server startup will be retried.";
     }
+   }
     alert("Lyrics approved! Your song is now waiting for music creation.");
   }catch(error){button.disabled=false;button.textContent="Approve Lyrics";alert("Could not approve this song: "+error.message);}
  });
@@ -812,6 +816,14 @@ async function refreshQueuePositions(){
    p.queuePosition=Number.isInteger(d.queue_position)?d.queue_position:null;
    p.queueTotal=Number(d.queue_total)||0;
    p.queueError=d.error||"";
+   if(p.server==="kaggle"&&p.lyricsApproved===true&&p.queueStatus==="approved"){
+    try{
+     const start=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({job_id:p.queueJobId})});
+     const startData=await start.json().catch(()=>({}));
+     if(start.ok)$("server-save-status").textContent=startData.message||"Premium Server is starting for your approved song.";
+     else $("server-save-status").textContent="Your song is queued. Premium Server startup will be retried.";
+    }catch{$("server-save-status").textContent="Your song is queued. Premium Server startup will be retried.";}
+   }
   }catch{}
  }));
  save();
