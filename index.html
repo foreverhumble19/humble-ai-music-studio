@@ -220,8 +220,8 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <p class="muted">See when your songs are ready to create.</p>
 <div class="row" style="align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0">
 <label for="generation-server" style="font-weight:700">Creation mode</label>
-<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle">On-Demand Server</option></select>
-<button class="btn" id="start-on-demand" type="button" hidden>Start On-Demand Server</button>
+<select id="generation-server" disabled style="min-width:190px"><option value="colab">Default Server</option><option value="kaggle">Premium Server</option></select>
+<button class="btn" id="start-on-demand" type="button" hidden>Start Premium Server</button>
 <span class="muted" id="server-save-status" style="font-size:12px">Sign in to choose a creation mode.</span>
 </div>
 <div class="review-status" id="worker-status"><strong>Checking music status…</strong></div>
@@ -833,7 +833,7 @@ $("generation-server").addEventListener("change",async()=>{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:select.value})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save creation mode.");
   select.dataset.savedValue=d.server;if(startButton)startButton.hidden=d.server!=="kaggle";
-  note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Default Server":"On-Demand Server")+".";
+  note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Default Server":"Premium Server")+".";
  }catch(e){select.value=previous;note.textContent=e.message||"Could not save creation mode.";}
  finally{select.disabled=false;refreshWorkerStatus();}
 });
@@ -843,16 +843,16 @@ $("start-on-demand").addEventListener("click",async()=>{
  button.disabled=true;button.textContent="Starting…";note.textContent="Sending the launch request…";
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the on-demand server.");
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the Premium Server.");
   note.textContent=d.message||"Launch request sent. Waiting for the server to connect.";
   await refreshWorkerStatus();
  }catch(e){note.textContent=e.message||"Automatic start failed.";}
- finally{button.disabled=false;button.textContent="Start On-Demand Server";}
+ finally{button.disabled=false;button.textContent="Start Premium Server";}
 });
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
  if(!status||!detail)return;
- const server=$("generation-server")?.value||"colab",mode=server==="colab"?"Default Server":"On-Demand Server";
+ const server=$("generation-server")?.value||"colab",mode=server==="colab"?"Default Server":"Premium Server";
  status.textContent="Checking "+mode+" status…";
  try{
   const response=await fetch(QUEUE_API+"/api/worker/status?server="+encodeURIComponent(server)+"&t="+Date.now(),{cache:"no-store"});
@@ -863,7 +863,7 @@ async function refreshWorkerStatus(){
   const labels={online:"Ready to create",busy:"Creating your song",starting:"Starting up…",offline:"Offline",error:"Something needs attention"};
   status.textContent=mode+": "+(labels[data.state]||"Status unknown");
   status.style.color=data.state==="online"?"var(--green)":data.state==="error"||data.state==="offline"?"var(--red)":"var(--white)";
-  detail.textContent=data.state==="busy"?"A song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="starting"?"Starting the on-demand server. Please wait.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.";
+  detail.textContent=data.state==="busy"?"A song is being created. This may take a little while.":data.state==="online"?"Ready for your next song.":data.state==="starting"?"Starting the Premium Server. Please wait.":data.state==="offline"?"This mode is currently offline.":"We’re checking the music service.";
  }catch(error){
   workerSnapshot={state:"offline",detail:"Could not reach worker"};renderEmployees();
   status.textContent="Status unavailable";status.style.color="var(--red)";
