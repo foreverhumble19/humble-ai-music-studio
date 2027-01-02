@@ -9,12 +9,13 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "Run local validation only, diagnose Kaggle, or launch GPU worker"
+        description: "Validate, diagnose, or launch the Kaggle GPU worker"
         required: true
         type: choice
         options:
           - validate
           - diagnose
+          - launch
         default: validate
 
 permissions:
@@ -61,9 +62,8 @@ jobs:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
         run: kaggle kernels status jihangaming/nova-music-studio-worker-2
 
-      # TEMPORARILY DISABLED: Kaggle GPU launches are paused. Remove this guard to re-enable later.
-      - name: Launch Kaggle notebook (temporarily disabled)
-        if: false
+      - name: Launch Kaggle notebook
+        if: inputs.mode == 'launch'
         env:
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
           NOVA_IDLE_EXIT_SECONDS: "300"
