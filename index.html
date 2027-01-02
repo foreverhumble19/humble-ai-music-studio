@@ -844,9 +844,9 @@ async function refreshGenerationServer(){
   const createSelect=$("generation-server-choice"),createNote=$("create-server-note");
   if(createSelect){createSelect.value=select.value;createSelect.disabled=false;}
   
-  if(createNote)createNote.textContent="This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
+  if(createNote)createNote.textContent=KAGGLE_TEMPORARILY_DISABLED?"Premium Server is temporarily paused. New songs will use Default Server — Colab.":"This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
   
-  note.textContent="New songs will use the selected mode.";
+  note.textContent=KAGGLE_TEMPORARILY_DISABLED?"Premium Server is temporarily paused. Default Server — Colab remains available.":"New songs will use the selected mode.";
  }catch(e){note.textContent=e.message||"Creation mode unavailable.";}
 }
 $("generation-server").addEventListener("change",async()=>{
