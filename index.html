@@ -273,6 +273,8 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 <section class="panel page create-panel" data-pages="studio" id="create">
 <div class="section-kicker">STEP INTO THE STUDIO</div><h2>What do you want to create?</h2><p class="muted intro-copy">Set your sound and song details. You can review the lyrics before music production.</p>
 <form id="song-form">
+<label>Generation server<select id="generation-server-choice" disabled><option value="colab">Default Server — Colab</option><option value="kaggle">Premium Server — Kaggle</option></select><small class="muted">Choose which server will create this song. Only that server can claim it.</small></label>
+<div class="row" style="align-items:center;gap:10px;flex-wrap:wrap"><button class="btn" id="create-start-premium" type="button" hidden>Start Premium Server</button><span class="muted" id="create-server-note" style="font-size:12px">Sign in to choose a server.</span></div>
 <label>Song title<input id="title" maxlength="60" required placeholder="Enter your song title"></label>
 <label>Song idea / production direction<textarea id="idea" maxlength="1000" placeholder="Describe the song, its hook, energy, instruments, and vocal delivery..."></textarea><span class="muted" style="font-size:11px">Tip: describe the chorus hook, rhythm, instruments, and vocal character. The sound preset below can give you a starting point.</span></label>
 <label>Quick sound preset<select id="sound-preset"><option value="">— None —</option><option value="kpop-anthem">K-pop anthem — bold, catchy, performance-ready</option><option value="dark-edm">Dark EDM — intense, futuristic, heavy drops</option><option value="pop-rnb">Pop R&amp;B — smooth, melodic, emotional</option><option value="pop-rock">Pop rock — energetic, anthemic guitars</option><option value="cinematic">Cinematic — dramatic, powerful soundtrack</option><option value="ballad">Emotional ballad — intimate, soaring vocals</option></select></label>
@@ -565,19 +567,19 @@ $("song-form").addEventListener("submit",async function(e){
  button.disabled=true;button.textContent="Sending your song for review…";
  try{
   if(!novaSession?.token)throw new Error("Please sign in with Google before submitting a song.");
-  const payload={title,idea:$("idea").value.trim(),genre:$("genre").value,vocal,duration:$("duration").value,bpm,mood:$("mood").value,lyrics,lyrics_language:$("lyrics-language").value};
+  const payload={title,idea:$("idea").value.trim(),genre:$("genre").value,vocal,duration:$("duration").value,bpm,mood:$("mood").value,lyrics,lyrics_language:$("lyrics-language").value,target_server:$("generation-server-choice").value};
   const response=await fetch(QUEUE_API+"/api/jobs",{method:"POST",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify(payload)});
   const data=await response.json().catch(()=>({}));
   if(!response.ok)throw new Error(data.error||"Queue request failed (HTTP "+response.status+").");
-  const p={id:data.job_id,queueJobId:data.job_id,queueAccessToken:data.access_token,title,idea:payload.idea,genre:payload.genre,vocal,duration:payload.duration,bpm,mood:payload.mood,lyricsMode,lyricsLanguage:payload.lyrics_language,lyrics,lyricsApproved:false,lyricsStatus:"Waiting for your approval",queueStatus:data.status,lyricsRequest:"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
+  const p={id:data.job_id,queueJobId:data.job_id,queueAccessToken:data.access_token,title,idea:payload.idea,genre:payload.genre,vocal,duration:payload.duration,bpm,mood:payload.mood,server:payload.target_server,lyricsMode,lyricsLanguage:payload.lyrics_language,lyrics,lyricsApproved:false,lyricsStatus:"Waiting for your approval",queueStatus:data.status,lyricsRequest:"Use the supplied lyrics without changing the words.",created:new Date().toISOString()};
   state.projects.unshift(p);state.activeReviewId=p.id;addActivity("Song request sent to approval queue: "+title);save();render();showResult(p);
-  $("song-form").reset();$("bpm").value=120;updateLyricsFields();
+  $("song-form").reset();$("bpm").value=120;$("generation-server-choice").value=$("generation-server").value||"colab";updateLyricsFields();
  }catch(error){$("error").textContent="Could not submit your song: "+error.message;}
  finally{button.disabled=false;button.textContent="Continue to lyrics review →";}
 });
 function showResult(p){
  const box=$("result");box.hidden=false;
- const fields=[["project_id",p.id],["song_title",p.title],["idea",p.idea],["genre",p.genre],["vocal",p.vocal],["duration",p.duration],["bpm",p.bpm],["mood",p.mood],["lyrics_mode",lyricsModeName(p.lyricsMode)],["lyrics_language",p.lyricsLanguage],["lyrics_status",lyricsStatus(p)],["lyrics",p.lyrics||"(Waiting for Mia or your lyrics)"]];
+ const fields=[["project_id",p.id],["song_title",p.title],["generation_server",p.server||"colab"],["idea",p.idea],["genre",p.genre],["vocal",p.vocal],["duration",p.duration],["bpm",p.bpm],["mood",p.mood],["lyrics_mode",lyricsModeName(p.lyricsMode)],["lyrics_language",p.lyricsLanguage],["lyrics_status",lyricsStatus(p)],["lyrics",p.lyrics||"(Waiting for Mia or your lyrics)"]];
  box.innerHTML=`<h3>Project prepared: ${escapeHTML(p.title)}</h3><p class="muted">${escapeHTML(lyricsModeName(p.lyricsMode))}</p><div class="approval">${p.queueJobId?"Your song request has been received. Open Lyrics Review to approve the lyrics and continue.":"Your lyrics have been saved. Review and approve them before production."}</div><dl class="kv" style="margin-top:12px">${fields.map((f,i)=>`<div><dt>${escapeHTML(f[0])}</dt><dd>${escapeHTML(f[1]||"(empty)")}</dd><button class="btn" data-result-copy="${i}">Copy</button></div>`).join("")}</dl><div class="row" style="margin-top:12px"><button class="btn" id="copy-all">Copy Complete Song Package</button><button class="btn" id="open-review">Open Lyrics Review</button></div>`;
  box.querySelectorAll("[data-result-copy]").forEach(button=>button.addEventListener("click",()=>{const i=Number(button.dataset.resultCopy);copyText(String(fields[i][1]||""));}));
  $("copy-all").addEventListener("click",()=>copyText(projectText(p)));
@@ -821,6 +823,10 @@ async function refreshGenerationServer(){
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{headers:sessionHeaders(),cache:"no-store"});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not load your creation mode.");
   select.value=d.server==="kaggle"?"kaggle":"colab";select.dataset.savedValue=select.value;select.disabled=false;
+  const createSelect=$("generation-server-choice"),createStart=$("create-start-premium"),createNote=$("create-server-note");
+  if(createSelect){createSelect.value=select.value;createSelect.disabled=false;}
+  if(createStart)createStart.hidden=select.value!=="kaggle";
+  if(createNote)createNote.textContent="This song will be assigned only to "+(select.value==="kaggle"?"Kaggle":"Colab")+".";
   if(startButton)startButton.hidden=select.value!=="kaggle";
   note.textContent="New songs will use the selected mode.";
  }catch(e){note.textContent=e.message||"Creation mode unavailable.";}
@@ -832,7 +838,10 @@ $("generation-server").addEventListener("change",async()=>{
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:select.value})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save creation mode.");
-  select.dataset.savedValue=d.server;if(startButton)startButton.hidden=d.server!=="kaggle";
+  select.dataset.savedValue=d.server;
+  const createSelect=$("generation-server-choice"),createStart=$("create-start-premium");
+  if(createSelect)createSelect.value=d.server;
+  if(createStart)createStart.hidden=d.server!=="kaggle";
   note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Default Server":"Premium Server")+".";
  }catch(e){select.value=previous;note.textContent=e.message||"Could not save creation mode.";}
  finally{select.disabled=false;refreshWorkerStatus();}
@@ -848,6 +857,33 @@ $("start-on-demand").addEventListener("click",async()=>{
   await refreshWorkerStatus();
  }catch(e){note.textContent=e.message||"We couldn’t start your Premium Server. Please try again.";}
  finally{button.disabled=false;button.textContent="Start Premium Server";}
+});
+$("create-start-premium").addEventListener("click",async()=>{
+ const button=$("create-start-premium"),note=$("create-server-note");
+ if(!novaSession?.token){note.textContent="Please sign in first.";return;}
+ button.disabled=true;button.textContent="Starting…";note.textContent="Starting your Premium Server. This may take a few minutes…";
+ try{
+  const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the Premium Server.");
+  note.textContent=d.message||"Your Premium Server is starting. This may take a few minutes.";
+  await refreshWorkerStatus();
+ }catch(e){note.textContent=e.message||"We couldn’t start the Premium Server. Please try again.";}
+ finally{button.disabled=false;button.textContent="Start Premium Server";}
+});
+$("generation-server-choice").addEventListener("change",async()=>{
+ const choice=$("generation-server-choice"),note=$("create-server-note"),home=$("generation-server"),start=$("create-start-premium");
+ if(!novaSession?.token){choice.disabled=true;note.textContent="Please sign in first.";return;}
+ const previous=home.dataset.savedValue||"colab";choice.disabled=true;note.textContent="Saving your server choice…";
+ try{
+  const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:choice.value})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save your server choice.");
+  home.value=d.server;home.dataset.savedValue=d.server;home.disabled=false;
+  if(start)start.hidden=d.server!=="kaggle";
+  $("start-on-demand").hidden=d.server!=="kaggle";
+  note.textContent="Saved. This song will be assigned only to "+(d.server==="kaggle"?"Kaggle":"Colab")+".";
+  refreshWorkerStatus();
+ }catch(e){choice.value=previous;note.textContent=e.message||"Could not save your server choice.";}
+ finally{choice.disabled=false;}
 });
 async function refreshWorkerStatus(){
  const status=$("worker-status"),detail=$("worker-detail");
