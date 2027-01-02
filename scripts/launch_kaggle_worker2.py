@@ -20,6 +20,28 @@ def run(command, cwd=None):
 
 
 
+def refuse_duplicate_kaggle_launch():
+    """Fail closed unless Kaggle confirms the previous kernel is terminal."""
+    command = ["kaggle", "kernels", "status", KERNEL_ID]
+    print("+", " ".join(command), "(duplicate-launch safety check)", flush=True)
+    result = subprocess.run(command, text=True, capture_output=True)
+    output = (result.stdout or "") + "\n" + (result.stderr or "")
+    print(output.strip(), flush=True)
+    if result.returncode != 0:
+        raise RuntimeError("Could not verify Kaggle Worker #2 status; refusing to submit another version.")
+    match = re.search(r"KernelWorkerStatus\.([A-Z_]+)", output)
+    if not match:
+        raise RuntimeError("Kaggle returned an unrecognized status; refusing to submit another version.")
+    status = match.group(1)
+    if status not in {"COMPLETE", "ERROR", "CANCELLED", "CANCELED"}:
+        raise RuntimeError(
+            f"Kaggle Worker #2 is {status}. No new version was submitted. "
+            "Wait until the existing run is fully stopped or completed."
+        )
+    print(f"Kaggle Worker #2 status is {status}; launch is permitted.", flush=True)
+
+
+
 
 SECRETS_DATASET_ID = "jihangaming/nova-worker-2-secrets"
 SECRETS_DATASET_MOUNT = pathlib.Path("/kaggle/input/nova-worker-2-secrets")
@@ -376,6 +398,8 @@ def main():
         compile(checked_source, "session_11_automatic", "exec")
         metadata_path.write_text(json.dumps(metadata, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         print("Notebook preflight passed: queue cell transformed; private model and credentials datasets attached; credential values excluded; GPU T4 x2 requested.", flush=True)
+        # Never create a second Kaggle version while an earlier run is active.
+        refuse_duplicate_kaggle_launch()
         run(["kaggle", "kernels", "push", "-p", str(folder), "--accelerator", "NvidiaTeslaT4", "--timeout", str(RUN_TIMEOUT_SECONDS)])
         print("Kaggle Worker #2 launch request submitted.", flush=True)
 
