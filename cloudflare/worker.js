@@ -297,9 +297,9 @@ async function handle(request,env) {
     const preference=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
     if(preference?.generation_server!=="kaggle")return response({error:"Select On-Demand Server before starting it."},409,headers);
     if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Automatic start is not configured yet. Add the GitHub Actions token to the queue Worker secrets first."},503,headers);
-    const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-autostart.yml/dispatches",{
+    const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-worker-2-on-demand.yml/dispatches",{
       method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json"},
-      body:JSON.stringify({ref:"main",inputs:{reason:"Started from Nova Music Studio"}})
+      body:JSON.stringify({ref:"main",inputs:{mode:"launch"}})
     });
     if(!dispatch.ok){const detail=(await dispatch.text().catch(()=> "")).slice(0,500);return response({error:"GitHub could not start the on-demand server. "+(detail||("HTTP "+dispatch.status))},502,headers);}
     const now=new Date().toISOString();
@@ -473,7 +473,7 @@ async function handle(request,env) {
     const server=String(url.searchParams.get("server")||"colab").toLowerCase();
     if(!["colab","kaggle"].includes(server))return response({error:"Unknown generation server."},400,headers);
     const row=await env.DB.prepare("SELECT server,state,detail,worker_id,updated_at FROM worker_server_status WHERE server=?").bind(server).first();
-    if(!row)return response({server,state:"offline",detail:server==="colab"?"Colab has not connected yet.":"Kaggle has not connected yet."},200,headers);
+    if(!row)return response({server,state:"offline",detail:server==="colab"?"Default Server has not connected yet.":"On-Demand Server has not connected yet."},200,headers);
     const age=Date.now()-new Date(row.updated_at).getTime(),staleAfter=row.state==="busy"?2*60*60*1000:120000;
     if(!Number.isFinite(age)||age>staleAfter)return response({server,state:"offline",detail:"No recent heartbeat from this server.",updated_at:row.updated_at},200,headers);
     return response(row,200,headers);
