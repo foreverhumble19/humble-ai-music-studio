@@ -292,19 +292,19 @@ async function handle(request,env) {
   }
   if(path==="/api/me/generation-server/start" && request.method==="POST") {
     const user=await sessionUser(request,env);
-    if(!user)return response({error:"Please sign in before starting the on-demand server."},401,headers);
+    if(!user)return response({error:"Please sign in to start your Premium Server."},401,headers);
     await ensureServerRoutingSchema(env);
     const preference=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(user.google_sub).first();
-    if(preference?.generation_server!=="kaggle")return response({error:"Select On-Demand Server before starting it."},409,headers);
-    if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Automatic start is not configured yet. Add the GitHub Actions token to the queue Worker secrets first."},503,headers);
+    if(preference?.generation_server!=="kaggle")return response({error:"Choose Premium Server first, then try again."},409,headers);
+    if(!env.GITHUB_ACTIONS_TOKEN)return response({error:"Your Premium Server is not ready to start yet. Please try again later."},503,headers);
     const dispatch=await fetch("https://api.github.com/repos/foreverhumble19/humble-ai-music-studio/actions/workflows/kaggle-worker-2-on-demand.yml/dispatches",{
       method:"POST",headers:{Authorization:"Bearer "+env.GITHUB_ACTIONS_TOKEN,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"Nova-Music-Studio-Worker"},
       body:JSON.stringify({ref:"main",inputs:{mode:"launch"}})
     });
-    if(!dispatch.ok){const detail=(await dispatch.text().catch(()=> "")).slice(0,500);return response({error:"GitHub could not start the on-demand server. "+(detail||("HTTP "+dispatch.status))},502,headers);}
+    if(!dispatch.ok){const detail=(await dispatch.text().catch(()=> "")).slice(0,500);console.error("Premium Server start failed:",dispatch.status,detail);return response({error:dispatch.status===401||dispatch.status===403?"We couldn’t start your Premium Server. Please try again in a moment.":"Your Premium Server couldn’t start right now. Please try again shortly."},502,headers);}
     const now=new Date().toISOString();
-    await env.DB.prepare("INSERT INTO worker_server_status (server,state,detail,worker_id,updated_at) VALUES ('kaggle','starting','Automatic launch requested. Waiting for the notebook to connect.','nova-kaggle-worker-2',?) ON CONFLICT(server) DO UPDATE SET state='starting',detail=excluded.detail,worker_id=excluded.worker_id,updated_at=excluded.updated_at").bind(now).run();
-    return response({ok:true,state:"starting",message:"On-Demand Server launch requested. It will show Ready when the notebook connects."},202,headers);
+    await env.DB.prepare("INSERT INTO worker_server_status (server,state,detail,worker_id,updated_at) VALUES ('kaggle','starting','Your Premium Server is starting. Waiting for it to be ready.','nova-kaggle-worker-2',?) ON CONFLICT(server) DO UPDATE SET state='starting',detail=excluded.detail,worker_id=excluded.worker_id,updated_at=excluded.updated_at").bind(now).run();
+    return response({ok:true,state:"starting",message:"Your Premium Server is starting. This may take a few minutes."},202,headers);
   }
 
   if(path==="/api/me" && request.method==="GET") {
@@ -473,9 +473,9 @@ async function handle(request,env) {
     const server=String(url.searchParams.get("server")||"colab").toLowerCase();
     if(!["colab","kaggle"].includes(server))return response({error:"Unknown generation server."},400,headers);
     const row=await env.DB.prepare("SELECT server,state,detail,worker_id,updated_at FROM worker_server_status WHERE server=?").bind(server).first();
-    if(!row)return response({server,state:"offline",detail:server==="colab"?"Default Server has not connected yet.":"On-Demand Server has not connected yet."},200,headers);
+    if(!row)return response({server,state:"offline",detail:server==="colab"?"Your Default Server is not connected yet.":"Your Premium Server is not running yet. Press Start Premium Server to turn it on."},200,headers);
     const age=Date.now()-new Date(row.updated_at).getTime(),staleAfter=row.state==="busy"?2*60*60*1000:120000;
-    if(!Number.isFinite(age)||age>staleAfter)return response({server,state:"offline",detail:"No recent heartbeat from this server.",updated_at:row.updated_at},200,headers);
+    if(!Number.isFinite(age)||age>staleAfter)return response({server,state:"offline",detail:"We haven’t heard from this server recently.",updated_at:row.updated_at},200,headers);
     return response(row,200,headers);
   }
 
