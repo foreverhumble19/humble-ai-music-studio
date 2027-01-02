@@ -474,7 +474,7 @@ async function handle(request,env) {
     if(!["colab","kaggle"].includes(server))return response({error:"Unknown generation server."},400,headers);
     const row=await env.DB.prepare("SELECT server,state,detail,worker_id,updated_at FROM worker_server_status WHERE server=?").bind(server).first();
     if(!row)return response({server,state:"offline",detail:server==="colab"?"Your Default Server is not connected yet.":"Your Premium Server is not running yet. Press Start Premium Server to turn it on."},200,headers);
-    const age=Date.now()-new Date(row.updated_at).getTime(),staleAfter=row.state==="busy"?2*60*60*1000:120000;
+    const age=Date.now()-new Date(row.updated_at).getTime(),staleAfter=row.state==="busy"?2*60*60*1000:row.state==="starting"?15*60*1000:120000;
     if(!Number.isFinite(age)||age>staleAfter)return response({server,state:"offline",detail:"We haven’t heard from this server recently.",updated_at:row.updated_at},200,headers);
     return response(row,200,headers);
   }
