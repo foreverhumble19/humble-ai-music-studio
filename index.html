@@ -829,7 +829,7 @@ $("generation-server").addEventListener("change",async()=>{
  try{
   const r=await fetch(QUEUE_API+"/api/me/generation-server",{method:"PUT",headers:sessionHeaders({"Content-Type":"application/json"}),body:JSON.stringify({server:select.value})});
   const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not save server preference.");
-  note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Google Colab":"Kaggle")+".";
+  select.dataset.savedValue=d.server;note.textContent="Saved. New song requests will use "+(d.server==="colab"?"Google Colab":"Kaggle")+".";
  }catch(e){select.value=previous;note.textContent=e.message||"Could not save server preference.";}
  finally{select.disabled=false;refreshWorkerStatus();}
 });
