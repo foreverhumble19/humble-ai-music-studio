@@ -162,6 +162,50 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
  .library-panel .song-actions>*{max-width:100%}
 }
 
+
+/* Nova music-player card */
+.library-panel .nova-player-card{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:14px;
+ padding:18px;margin:14px 0;border:1px solid #294735;border-radius:18px;
+ background:linear-gradient(135deg,#10251b 0%,#0b1913 62%,#0a1510 100%);
+ box-shadow:0 10px 28px rgba(0,0,0,.18);
+}
+.library-panel .nova-player-heading{display:flex;align-items:center;gap:14px;min-width:0}
+.library-panel .nova-player-art{
+ width:76px;height:76px;flex:0 0 76px;border-radius:15px;
+ display:grid;place-items:center;position:relative;overflow:hidden;
+ background:radial-gradient(circle at center,#75e5a8 0 7%,#173e2a 8% 24%,#0b1710 25% 27%,#244d35 28% 30%,#101d15 31% 100%);
+ border:1px solid #397653;box-shadow:0 5px 18px #0005;
+}
+.library-panel .nova-player-art:before{content:"";position:absolute;inset:8px;border:1px solid #7be5ad55;border-radius:50%}
+.library-panel .nova-player-art span{position:relative;color:#b9ffd3;font-size:24px;text-shadow:0 0 12px #5ce69a}
+.library-panel .nova-player-track{min-width:0;flex:1}
+.library-panel .nova-player-track .song-title{font-size:18px;letter-spacing:-.25px;line-height:1.3}
+.library-panel .nova-player-track .song-info{margin-top:5px;line-height:1.5}
+.library-panel .nova-player-mark{font-size:9px;letter-spacing:2px;color:#6cbd8d;font-weight:800;align-self:flex-start}
+.library-panel .nova-player-controls{width:100%;min-width:0}
+.library-panel .nova-player-controls .library-player-shell{
+ width:100%!important;max-width:none;margin:0;padding:8px 12px!important;
+ border:1px solid #294735!important;border-radius:13px!important;
+ background:#08150f!important;box-shadow:inset 0 1px 5px #0005!important;
+}
+.library-panel .nova-player-controls .library-audio{
+ width:100%!important;max-width:none;height:52px!important;min-width:0;
+}
+.library-panel .nova-player-card .song-details{margin:0}
+.library-panel .nova-player-card .song-actions{
+ width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;
+ padding-top:12px;border-top:1px solid #254332;
+}
+.library-panel .nova-player-card .song-actions .btn{min-height:38px}
+@media(max-width:600px){
+ .library-panel .nova-player-card{padding:13px;gap:12px}
+ .library-panel .nova-player-art{width:60px;height:60px;flex-basis:60px}
+ .library-panel .nova-player-track .song-title{font-size:16px}
+ .library-panel .nova-player-mark{display:none}
+ .library-panel .nova-player-card .song-actions>*{max-width:100%}
+}
+
 </style>
 </head>
 <body>
@@ -588,7 +632,7 @@ function renderCloudLibrary(){
   const renameButton=novaSession?.token?'<button class="btn" type="button" data-rename-song="'+escapeHTML(p.id)+'">Edit Title</button>':'';
   const isPublic=publicSongIds.has(String(p.id));
   const publishButton=novaSession?.token?'<button class="btn" type="button" data-'+(isPublic?'unpublish':'publish')+'-song="'+escapeHTML(p.id)+'">'+(isPublic?'Unpublish':'Publish')+'</button>':'';
-  return '<li class="song"><div class="song-main"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+(date?'<br>Generated '+escapeHTML(date):'')+'</div>'+lyrics+audio+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+renameButton+action+deleteButton+'</div></li>';
+  return '<li class="song nova-player-card"><div class="song-main"><div class="nova-player-heading"><div class="nova-player-art" aria-hidden="true"><span>♫</span></div><div class="nova-player-track"><div class="song-title">'+escapeHTML(p.title)+'</div><div class="song-info">'+escapeHTML(p.genre||"")+' • '+escapeHTML(p.vocal||"")+(date?'<br>Added '+escapeHTML(date):'')+'</div></div><span class="nova-player-mark" aria-hidden="true">NOVA</span></div><div class="nova-player-controls">'+audio+'</div>'+lyrics+'</div><div class="song-actions">'+favoriteButton+playlistControl+publishButton+renameButton+action+deleteButton+'</div></li>';
  }).join("");
 
 }
