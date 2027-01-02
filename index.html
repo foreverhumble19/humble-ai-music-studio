@@ -852,30 +852,6 @@ $("generation-server").addEventListener("change",async()=>{
  }catch(e){select.value=previous;note.textContent=e.message||"Could not save creation mode.";}
  finally{select.disabled=false;refreshWorkerStatus();}
 });
-$("start-on-demand").addEventListener("click",async()=>{
- const button=$("start-on-demand"),note=$("server-save-status");
- if(!novaSession?.token){note.textContent="Please sign in first.";return;}
- button.disabled=true;button.textContent="Starting…";note.textContent="Starting your Premium Server. This may take a few minutes…";
- try{
-  const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the Premium Server.");
-  note.textContent=d.message||"Your Premium Server is starting. This may take a few minutes.";
-  await refreshWorkerStatus();
- }catch(e){note.textContent=e.message||"We couldn’t start your Premium Server. Please try again.";}
- finally{button.disabled=false;button.textContent="Start Premium Server";}
-});
-$("create-start-premium").addEventListener("click",async()=>{
- const button=$("create-start-premium"),note=$("create-server-note");
- if(!novaSession?.token){note.textContent="Please sign in first.";return;}
- button.disabled=true;button.textContent="Starting…";note.textContent="Starting your Premium Server. This may take a few minutes…";
- try{
-  const r=await fetch(QUEUE_API+"/api/me/generation-server/start",{method:"POST",headers:sessionHeaders()});
-  const d=await r.json();if(!r.ok)throw new Error(d.error||"Could not start the Premium Server.");
-  note.textContent=d.message||"Your Premium Server is starting. This may take a few minutes.";
-  await refreshWorkerStatus();
- }catch(e){note.textContent=e.message||"We couldn’t start the Premium Server. Please try again.";}
- finally{button.disabled=false;button.textContent="Start Premium Server";}
-});
 $("generation-server-choice").addEventListener("change",async()=>{
  const choice=$("generation-server-choice"),note=$("create-server-note"),home=$("generation-server");
  if(!novaSession?.token){choice.disabled=true;note.textContent="Please sign in first.";return;}
