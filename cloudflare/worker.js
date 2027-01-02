@@ -506,11 +506,14 @@ async function handle(request,env) {
       if((count?.n||0)>=5) return response({error:"Daily request limit reached for this internet connection (5 songs per 24 hours). Sign in to use your personal account limit."},429,headers);
     }
     await ensureServerRoutingSchema(env);
+    const requestedServer=String(body.target_server||"").toLowerCase();
+    if(requestedServer && !["colab","kaggle"].includes(requestedServer))return response({error:"Choose either Colab or Kaggle for this song."},400,headers);
     let targetServer="colab";
     if(signedInUser) {
       const pref=await env.DB.prepare("SELECT generation_server FROM nova_user_preferences WHERE google_sub=?").bind(signedInUser.google_sub).first();
       targetServer=pref?.generation_server==="kaggle"?"kaggle":"colab";
     }
+    if(requestedServer)targetServer=requestedServer;
     const id=crypto.randomUUID(), token=randomToken(), tokenHash=await sha256(token);
     const now=new Date().toISOString();
     await env.DB.prepare("INSERT INTO jobs (id,owner_token_hash,ip_hash,title,idea,genre,mood,vocal,duration,bpm,lyrics,lyrics_language,status,created_at,updated_at,target_server) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)")
@@ -545,15 +548,15 @@ async function handle(request,env) {
       let queuePosition=null,queueTotal=0;
       if(job.status==="approved") {
         const ahead=await env.DB.prepare(`SELECT COUNT(*) AS n FROM jobs
-          WHERE status IN ('approved','processing') AND created_at < ?`).bind(job.created_at).first();
-        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('approved','processing')").first();
+          WHERE target_server=? AND status IN ('approved','processing') AND created_at < ?`).bind(job.target_server||"colab",job.created_at).first();
+        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE target_server=? AND status IN ('approved','processing')").bind(job.target_server||"colab").first();
         queuePosition=(ahead?.n||0)+1;
         queueTotal=total?.n||0;
       } else if(job.status==="processing") {
-        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE status IN ('approved','processing')").first();
+        const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM jobs WHERE target_server=? AND status IN ('approved','processing')").bind(job.target_server||"colab").first();
         queueTotal=total?.n||0;
       }
-      return response({job_id:id,title:job.title,status:job.status,lyrics_approved:!!job.lyrics_approved,
+      return response({job_id:id,title:job.title,status:job.status,target_server:job.target_server||"colab",lyrics_approved:!!job.lyrics_approved,
         queue_position:queuePosition,queue_total:queueTotal,
         created_at:job.created_at,updated_at:job.updated_at,generated_at:job.generated_at,
         audio_url:audioUrl,audio_filename:job.audio_filename||null,
