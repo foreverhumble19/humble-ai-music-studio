@@ -315,9 +315,9 @@ def main():
             if cell.get("cell_type") != "code":
                 continue
             source = cell.get("source", [])
-            source = "".join(source) if isinstance(source, list) else str(source)
+            source = "\n".join(source) if isinstance(source, list) else str(source)
             source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
-            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", source):
+            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", source):
                 manual_matches.append((index, cell, source))
             if "# SESSION 11 — Automatic Kaggle Worker #2 queue processor." in source:
                 automatic_matches.append((index, cell, source))
@@ -344,7 +344,7 @@ def main():
                 code_cells.append({
                     "index": cell_index,
                     "has_manual_switch_name": "RUN_ONE_LIVE_QUEUE_JOB" in normalized,
-                    "has_manual_switch_false": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\\s*=\\s*False\\s*$", normalized)),
+                    "has_manual_switch_false": bool(re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", normalized)),
                     "has_automatic_session_11": "# SESSION 11 — Automatic Kaggle Worker #2 queue processor." in normalized,
                     "has_session_11_heading": "SESSION 11" in normalized,
                     "first_line": normalized.splitlines()[0][:160] if normalized.splitlines() else "",
