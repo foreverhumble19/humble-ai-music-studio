@@ -1,5 +1,6 @@
 name: Launch Nova Kaggle Worker 2
 # Rebuild validation also runs when the launcher changes on main.
+# One-time fresh kernel creation is gated by the special commit marker.
 
 on:
   push:
