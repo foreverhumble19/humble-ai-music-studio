@@ -137,6 +137,31 @@ footer{border-top:1px solid #1b342a;margin-top:35px}
 #announcement-form label{display:grid;gap:6px;color:var(--muted)}
 #announcement-form input,#announcement-form textarea,#announcement-form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:9px;background:var(--field);color:var(--white)}
 #admin-announcements .notice{list-style:none;border:1px solid var(--line);border-radius:12px;padding:12px;margin:10px 0}
+
+/* My Music player layout: give the timeline its own full-width row */
+.library-panel .song{
+ display:grid;
+ grid-template-columns:minmax(0,1fr);
+ gap:12px;
+ align-items:stretch;
+}
+.library-panel .song-main{display:block;width:100%;min-width:0}
+.library-panel .library-player-shell{
+ display:block;width:min(100%,520px)!important;max-width:100%;
+ margin-top:14px;padding:12px 14px!important;
+}
+.library-panel .library-audio{
+ display:block;width:100%!important;max-width:100%;min-width:0;height:48px!important;
+}
+.library-panel .song-actions{
+ display:flex;width:100%;min-width:0;flex-wrap:wrap;align-items:center;gap:8px;
+}
+@media(max-width:600px){
+ .library-panel .library-player-shell{width:100%!important;padding:10px!important}
+ .library-panel .library-audio{height:52px!important}
+ .library-panel .song-actions>*{max-width:100%}
+}
+
 </style>
 </head>
 <body>
