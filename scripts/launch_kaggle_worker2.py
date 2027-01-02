@@ -333,6 +333,7 @@ def main():
         attach_private_secrets_dataset(metadata)
 
         manual_matches = []
+        manual_true_matches = []
         automatic_matches = []
         for index, cell in enumerate(notebook.get("cells", [])):
             if cell.get("cell_type") != "code":
@@ -342,6 +343,8 @@ def main():
             source = source.replace("\\r\\n", "\\n").replace("\\r", "\\n")
             if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*False\s*$", source):
                 manual_matches.append((index, cell, source))
+            if re.search(r"(?m)^RUN_ONE_LIVE_QUEUE_JOB\s*=\s*True\s*$", source):
+                manual_true_matches.append((index, cell, source))
             if "# SESSION 11 — Automatic Kaggle Worker #2 queue processor." in source:
                 automatic_matches.append((index, cell, source))
 
@@ -352,7 +355,11 @@ def main():
             cell["source"] = transformed.splitlines(keepends=True)
             cell["execution_count"] = None
             cell["outputs"] = []
-        elif len(manual_matches) == 0 and len(automatic_matches) == 1:
+        elif len(manual_matches) == 0 and len(manual_true_matches) == 1 and len(automatic_matches) == 0:
+            index, cell, one_shot_source = manual_true_matches[0]
+            compile(one_shot_source, f"session_11_one_shot_{index}", "exec")
+            print("Session 11 one-shot mode detected and validated; preserving the proven single-job code without queue-loop transformation.", flush=True)
+        elif len(manual_matches) == 0 and len(manual_true_matches) == 0 and len(automatic_matches) == 1:
             index, cell, transformed = automatic_matches[0]
             compile(transformed, f"session_11_existing_automatic_{index}", "exec")
             print("Existing automatic Session 11 detected and validated; reusing it without re-transforming.", flush=True)
