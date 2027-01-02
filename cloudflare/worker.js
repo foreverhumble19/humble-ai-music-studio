@@ -273,29 +273,54 @@ async function handle(request,env) {
   }
    const renameSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
    if(renameSongMatch && request.method==="POST") {
-     const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
+     const user=await sessionUser(request,env);
+     if(!user)return response({error:"Please sign in again."},401,headers);
      await ensureNovaAuthTables(env);
      let body;try{body=await request.json();}catch{return response({error:"Invalid JSON"},400,headers);}
      const title=String(body.title||"").trim();
      if(!validText(title,80))return response({error:"Song title is required (maximum 80 characters)."},400,headers);
-     const owned=await env.DB.prepare("SELECT j.id,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(user.google_sub,renameSongMatch[1]).first();
+     const owned=await env.DB.prepare("SELECT j.id,j.title,j.audio_key,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE o.google_sub=? AND o.job_id=? AND j.status='generated' AND j.audio_key IS NOT NULL").bind(user.google_sub,renameSongMatch[1]).first();
      if(!owned)return response({error:"Completed song not found in your account."},404,headers);
      if(!owned.audio_filename)return response({error:"This song has no saved MP3 filename."},409,headers);
-     const active=await env.DB.prepare("SELECT id,status,title FROM nova_rename_queue WHERE job_id=?").bind(owned.id).first();
-     if(active?.status==="pending"||active?.status==="processing")return response({ok:true,pending:true,rename_id:active.id,title:active.title,status:active.status,message:"A rename is already in progress for this song."},202,headers);
-     const id=crypto.randomUUID(),now=new Date().toISOString();
-     await env.DB.prepare("INSERT INTO nova_rename_queue (id,job_id,google_sub,title,audio_key,old_filename,status,error,created_at,updated_at) VALUES (?,?,?,?,?,?,'pending',NULL,?,?) ON CONFLICT(job_id) DO UPDATE SET id=excluded.id,google_sub=excluded.google_sub,title=excluded.title,audio_key=excluded.audio_key,old_filename=excluded.old_filename,status='pending',error=NULL,created_at=excluded.created_at,updated_at=excluded.updated_at")
-       .bind(id,owned.id,user.google_sub,title,owned.audio_key,owned.audio_filename,now,now).run();
-     return response({ok:true,pending:true,rename_id:id,title,status:"pending",message:"Rename queued. Colab will update Google Drive when online."},202,headers);
+     if(title===owned.title)return response({ok:true,status:"completed",title,audio_filename:owned.audio_filename,message:"The song already has this title."},200,headers);
+     if(!env.GOOGLE_SERVICE_ACCOUNT_JSON||!env.GOOGLE_DRIVE_FOLDER_ID)return response({error:"Cloudflare Google Drive credentials or Songs folder configuration is missing."},503,headers);
+     const safeBase=title.replace(/[^A-Za-z0-9 _-]+/g,"").trim().replace(/[ _-]+/g,"_").replace(/^_+|_+$/g,"").slice(0,70)||"Nova_Song";
+     const audioFilename=safeBase+"_"+owned.id+".mp3";
+     let found=null,mp3Renamed=false;
+     try {
+       const token=await driveToken(env);
+       found=await findDriveSongPackage(env,owned.id,token);
+       await updateDriveSongPackage(found,title,audioFilename,owned.id);
+       await renameDriveMp3(env,owned.audio_key,audioFilename);
+       mp3Renamed=true;
+       const now=new Date().toISOString();
+       const saved=await env.DB.prepare("UPDATE jobs SET title=?,audio_filename=?,updated_at=? WHERE id=? AND audio_key=? AND status='generated'").bind(title,audioFilename,now,owned.id,owned.audio_key).run();
+       if(!saved.meta?.changes)throw new Error("Google Drive was renamed, but Nova's database did not confirm the update. Please retry or contact support.");
+       await env.DB.prepare("UPDATE nova_rename_queue SET status='completed',error=NULL,updated_at=? WHERE job_id=?").bind(now,owned.id).run();
+       return response({ok:true,status:"completed",title,audio_filename:audioFilename,message:"MP3, JSON package, and Nova library were updated."},200,headers);
+     } catch(error) {
+       const rollbackErrors=[];
+       if(mp3Renamed) {
+         try { await renameDriveMp3(env,owned.audio_key,owned.audio_filename); }
+         catch(rollbackError) { rollbackErrors.push("MP3 rollback failed: "+String(rollbackError.message||rollbackError)); }
+       }
+       if(found) {
+         try { await updateDriveSongPackage(found,owned.title,owned.audio_filename,owned.id); }
+         catch(rollbackError) { rollbackErrors.push("JSON package rollback failed: "+String(rollbackError.message||rollbackError)); }
+       }
+       const detail=String(error.message||error);
+       return response({error:rollbackErrors.length?detail+" "+rollbackErrors.join(" "):detail},502,headers);
+     }
    }
    const renameStatusMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/rename$/i);
    if(renameStatusMatch && request.method==="GET") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in again."},401,headers);
      await ensureNovaAuthTables(env);
-     const row=await env.DB.prepare("SELECT q.id,q.title,q.status,q.error,j.audio_filename FROM nova_rename_queue q JOIN nova_job_owners o ON o.job_id=q.job_id JOIN jobs j ON j.id=q.job_id WHERE q.job_id=? AND o.google_sub=?").bind(renameStatusMatch[1],user.google_sub).first();
+     const row=await env.DB.prepare("SELECT j.title,j.audio_filename FROM nova_job_owners o JOIN jobs j ON j.id=o.job_id WHERE j.id=? AND o.google_sub=? AND j.status='generated'").bind(renameStatusMatch[1],user.google_sub).first();
      if(!row)return response({status:"none"},200,headers);
-     return response({rename_id:row.id,title:row.title,status:row.status,error:row.error||null,audio_filename:row.status==="completed"?row.audio_filename:null},200,headers);
+     return response({status:"completed",title:row.title,audio_filename:row.audio_filename||null},200,headers);
    }
+
    const publishSongMatch=path.match(/^\/api\/me\/jobs\/([0-9a-f-]+)\/publish$/i);
    if(publishSongMatch && request.method==="POST") {
      const user=await sessionUser(request,env);if(!user)return response({error:"Please sign in to publish your music."},401,headers);
